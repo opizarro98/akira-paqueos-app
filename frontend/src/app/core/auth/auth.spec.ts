@@ -2,6 +2,7 @@ import { provideHttpClient, withInterceptors, HttpClient } from '@angular/common
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, provideRouter, RouterStateSnapshot, UrlTree } from '@angular/router';
+import { API } from '../api/api.config';
 import { authInterceptor } from '../http/auth.interceptor';
 import { AuthService } from './auth.service';
 import { TokenResponse, UsuarioActual } from './auth.models';
@@ -41,7 +42,7 @@ describe('AuthService, guards e interceptor', () => {
 
   function iniciarSesion(u = usuario()): void {
     auth.login('ana', 'x').subscribe();
-    http.expectOne('/api/auth/login').flush(tokens('a1', u));
+    http.expectOne(`${API}/auth/login`).flush(tokens('a1', u));
   }
 
   it('el login guarda tokens y selecciona el primer parqueadero', () => {
@@ -70,8 +71,8 @@ describe('AuthService, guards e interceptor', () => {
 
   it('el interceptor agrega token y parqueadero, y no los envía en endpoints públicos', () => {
     iniciarSesion();
-    TestBed.inject(HttpClient).get('/api/tarifas').subscribe();
-    const req = http.expectOne('/api/tarifas');
+    TestBed.inject(HttpClient).get(`${API}/tarifas`).subscribe();
+    const req = http.expectOne(`${API}/tarifas`);
     expect(req.request.headers.get('Authorization')).toBe('Bearer a1');
     expect(req.request.headers.get('X-Parqueadero-Id')).toBe('10');
     req.flush([]);
@@ -81,18 +82,18 @@ describe('AuthService, guards e interceptor', () => {
     iniciarSesion();
     const cliente = TestBed.inject(HttpClient);
     const respuestas: unknown[] = [];
-    cliente.get('/api/a').subscribe((r) => respuestas.push(r));
-    cliente.get('/api/b').subscribe((r) => respuestas.push(r));
+    cliente.get(`${API}/a`).subscribe((r) => respuestas.push(r));
+    cliente.get(`${API}/b`).subscribe((r) => respuestas.push(r));
 
-    http.expectOne('/api/a').flush(null, { status: 401, statusText: 'Unauthorized' });
-    http.expectOne('/api/b').flush(null, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne(`${API}/a`).flush(null, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne(`${API}/b`).flush(null, { status: 401, statusText: 'Unauthorized' });
 
-    const refresh = http.expectOne('/api/auth/refresh');
+    const refresh = http.expectOne(`${API}/auth/refresh`);
     expect(refresh.request.body).toEqual({ refreshToken: 'r-a1' });
     expect(refresh.request.headers.has('Authorization')).toBe(false);
     refresh.flush(tokens('a2'));
 
-    const reintentos = http.match((r) => r.url === '/api/a' || r.url === '/api/b');
+    const reintentos = http.match((r) => r.url === `${API}/a` || r.url === `${API}/b`);
     expect(reintentos.length).toBe(2);
     reintentos.forEach((r) => {
       expect(r.request.headers.get('Authorization')).toBe('Bearer a2');
@@ -104,9 +105,9 @@ describe('AuthService, guards e interceptor', () => {
   it('si la renovación falla cierra la sesión', () => {
     iniciarSesion();
     let error: unknown;
-    TestBed.inject(HttpClient).get('/api/a').subscribe({ error: (e) => (error = e) });
-    http.expectOne('/api/a').flush(null, { status: 401, statusText: 'Unauthorized' });
-    http.expectOne('/api/auth/refresh').flush(null, { status: 401, statusText: 'Unauthorized' });
+    TestBed.inject(HttpClient).get(`${API}/a`).subscribe({ error: (e) => (error = e) });
+    http.expectOne(`${API}/a`).flush(null, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne(`${API}/auth/refresh`).flush(null, { status: 401, statusText: 'Unauthorized' });
     expect(error).toBeTruthy();
     expect(auth.autenticado()).toBe(false);
     expect(localStorage.getItem('akira.refreshToken')).toBeNull();

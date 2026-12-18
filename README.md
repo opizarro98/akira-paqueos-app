@@ -54,14 +54,16 @@ docker compose up -d postgres
 
 ```bash
 cd backend
-DB_URL=jdbc:postgresql://localhost:5433/parqueos DB_PASSWORD=<la de .env> ./mvnw spring-boot:run
+./mvnw spring-boot:run
 ```
+
+No hace falta exportar variables. El backend lee el `.env` de la raíz del repositorio, tanto si se arranca desde la raíz como desde `backend/` (también desde el IDE). Arma la URL de la base con `DB_PORT` y `DB_NAME` y toma `DB_PASSWORD`, `JWT_SECRET` y `ADMIN_PASSWORD`. Una variable de entorno definida en la terminal o en el IDE tiene prioridad sobre el `.env`. En Docker el archivo no se usa. Para que funcione el correo en local, ponga `MAIL_HOST=localhost` y publique el puerto 1025 de Mailpit.
 
 Sin el JDK instalado, se puede compilar y probar con Docker:
 
 ```bash
 docker run --rm --network host -v /var/run/docker.sock:/var/run/docker.sock \
-  -v "$PWD/backend":/app -v parqueos-m2:/root/.m2 -w /app maven:3-eclipse-temurin-21 mvn -B test
+  -v "$PWD":/repo -v parqueos-m2:/root/.m2 -w /repo/backend maven:3-eclipse-temurin-21 mvn -B test
 ```
 
 **Frontend:**
@@ -69,8 +71,19 @@ docker run --rm --network host -v /var/run/docker.sock:/var/run/docker.sock \
 ```bash
 cd frontend
 npm install
-npm start          # http://localhost:4300, con proxy /api -> localhost:8180
+npm start          # http://localhost:<FRONTEND_PORT del .env> (8280 por defecto)
 ```
+
+`npm start` lee `FRONTEND_PORT` del `.env` de la raíz y levanta `ng serve` en ese puerto. Si el puerto está ocupado, se detiene con un mensaje en lugar de ofrecer uno aleatorio; suele ocuparlo el contenedor `frontend` de Docker. Si ese origen no está en `CORS_ALLOWED_ORIGINS`, también avisa. Un `ng serve` sin opciones usa el puerto 4200 de Angular.
+
+La URL del backend se define en los environments:
+
+| Archivo | Se usa en | `apiUrl` |
+|---|---|---|
+| `src/environments/environment.development.ts` | `ng serve` / `npm start` | `http://localhost:8180/api` |
+| `src/environments/environment.ts` | build de producción (Docker + Nginx) | `/api` (mismo origen) |
+
+El origen del front (`http://localhost:8280`) debe estar en `CORS_ALLOWED_ORIGINS`. Para varios orígenes, sepárelos con comas. En Docker no hace falta, porque Nginx sirve el front y la API en el mismo origen.
 
 ## Pruebas
 

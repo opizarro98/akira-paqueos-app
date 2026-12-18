@@ -20,7 +20,7 @@ flowchart LR
 ```
 
 - El navegador solo habla con **Nginx** (mismo origen). Nginx sirve la SPA y reenvía `/api` al backend, así que en producción no hace falta CORS.
-- En desarrollo (`npm start`), el proxy de Angular (`proxy.conf.json`) cumple la misma función.
+- En desarrollo (`ng serve`) el front llama directo al backend con la URL de `src/environments/environment.development.ts` (`http://localhost:8180/api`). Por eso el backend permite ese origen por CORS.
 - **Toda** la lógica de negocio (cálculo de tarifas, hora de ingreso, numeración) vive en el backend. El frontend solo muestra datos.
 
 ## Backend: capas organizadas por módulo

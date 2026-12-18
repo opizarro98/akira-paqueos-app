@@ -1,5 +1,8 @@
+import { environment } from '../../../environments/environment';
+
 /**
- * Ruta base de la API. Siempre relativa: en desarrollo la resuelve el proxy
- * de `ng serve` (proxy.conf.json) y en Docker la resuelve Nginx.
+ * Ruta base de la API, tomada del environment activo:
+ * - desarrollo (`ng serve`): src/environments/environment.development.ts
+ * - producción (Docker/Nginx): src/environments/environment.ts
  */
-export const API = '/api';
+export const API = environment.apiUrl;

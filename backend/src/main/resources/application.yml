@@ -3,6 +3,13 @@ spring:
     name: parqueos-backend
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
+  config:
+    # Al levantar sin Docker se leen las variables del .env de la raíz del repo
+    # (vale tanto si se arranca desde la raíz como desde backend/). Las variables
+    # de entorno reales tienen prioridad, así que en Docker este archivo no influye.
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../.env[.properties]
   threads:
     virtual:
       enabled: true
@@ -11,7 +18,7 @@ spring:
       # Jackson 3 falla por defecto si falta un campo primitivo; se usa su valor por defecto
       fail-on-null-for-primitives: false
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/parqueos}
+    url: ${DB_URL:jdbc:postgresql://localhost:${DB_PORT:5433}/${DB_NAME:parqueos}}
     username: ${DB_USERNAME:parqueos}
     password: ${DB_PASSWORD:parqueos}
     hikari:
@@ -34,7 +41,7 @@ spring:
     password: ${MAIL_PASSWORD:}
 
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${SERVER_PORT:8180}
   error:
     include-stacktrace: never
   forward-headers-strategy: framework
@@ -58,7 +65,7 @@ springdoc:
 
 app:
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200,http://localhost:8280}
   jwt:
     secret: ${JWT_SECRET:}
     access-token-minutes: ${JWT_ACCESS_MINUTES:30}
