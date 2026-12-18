@@ -69,6 +69,36 @@ Las operaciones sobre recursos compartidos (crear parqueaderos, definir roles, c
 - Cada `/refresh` rota el refresh token: el anterior deja de servir.
 - Tras N intentos fallidos (parámetro `seguridad.max_intentos_login`, por defecto 5) el usuario se bloquea.
 
+## Ciclo de un ticket
+
+```mermaid
+stateDiagram-v2
+    [*] --> ACTIVO: ingreso (copia de la tarifa, ocupa espacio)
+    ACTIVO --> FINALIZADO: salida sin valor (tolerancia)
+    ACTIVO --> FINALIZADO: pago confirmado (Fase 5)
+    ACTIVO --> FINALIZADO: salida autorizada sin cobro (TICKET_SALIDA_ESPECIAL, auditada)
+    ACTIVO --> ANULADO: anulación con motivo (TICKET_ANULAR, auditada)
+```
+
+- **Ingreso**: valida placa (sin otro ticket dentro), tipo de vehículo, horario de atención y tarifa vigente.
+  La disponibilidad se descuenta con un `UPDATE ... WHERE espacios_disponibles > 0` atómico, así que dos ingresos simultáneos no pueden superar la capacidad.
+  Si el parqueadero tiene espacios definidos, se asigna uno libre (primero los exclusivos del tipo y luego los generales).
+- **Número**: `prefijo-000123`, a partir de la secuencia por parqueadero. El QR contiene el UUID del ticket (`codigo_qr`).
+- **Salida**: el valor se calcula siempre en el servidor y a su hora. Un ticket con valor pendiente no puede finalizar sin pago.
+
+## Motor de tarifas
+
+`CalculadoraTarifa` es una clase pura: no accede a la base de datos y trabaja solo con la copia de reglas guardada en el ticket.
+
+1. **Permanencia** en minutos completos. Si no supera la tolerancia (cuando es mayor que 0), no se cobra. Fuera de la tolerancia, una permanencia de 0 minutos cuenta como la primera fracción.
+2. **Franjas horarias**: cada minuto se asigna a una regla `ESPECIAL` (horario y días opcionales) o `NOCTURNA`; la especial tiene prioridad. Una franja que cruza la medianoche pertenece al día en que empezó. Los minutos de una franja se cobran en unidades (`minutos / unidad`), redondeadas según la regla.
+3. **Permanencia base** (los minutos que no caen en una franja): se cobra con los `TRAMO`s consecutivos desde el minuto 0. Si el último tramo tiene fin, los minutos posteriores usan su misma regla. Con una regla `DIARIA`, cada bloque completo cuesta su valor y el resto se cobra por tramos sin superar el valor de un día.
+4. **Redondeo**: `ARRIBA` (hora o fracción), `ABAJO` (solo unidades completas) o `PROPORCIONAL`.
+5. Se aplica la **tarifa mínima** y después el **tope** por cada bloque de 24 h iniciado.
+6. **Descuentos**: porcentaje, monto fijo (nunca mayor que el subtotal) o minutos gratis (se recalcula con la entrada desplazada).
+
+Ejemplo de la especificación: $1,00 por hora o fracción, de 10:00 a 12:30 → 150 min → 3 unidades → **$3,00**.
+
 ## Decisiones clave
 
 | Tema | Decisión |

@@ -1,0 +1,126 @@
+<app-encabezado-pagina titulo="Ingreso de vehículos" icono="login"
+                       [subtitulo]="auth.parqueaderoActual()?.nombre ?? ''">
+  <mat-slide-toggle [checked]="autoImprimir()" (change)="cambiarAutoImprimir($event.checked)">
+    Imprimir automáticamente
+  </mat-slide-toggle>
+</app-encabezado-pagina>
+
+<div class="contenido">
+  <mat-card appearance="outlined" class="formulario">
+    <mat-card-content>
+      <form [formGroup]="form" (ngSubmit)="ingresar()">
+        <mat-form-field class="placa ancho-completo">
+          <mat-label>Placa</mat-label>
+          <input #campoPlaca matInput formControlName="placa" autocomplete="off" autofocus maxlength="15"
+                 placeholder="ABC1234" class="monoespaciado" />
+          <mat-icon matPrefix>directions_car</mat-icon>
+          <mat-error>{{ form.controls.placa.getError('servidor') ?? 'Placa inválida (letras, números y guion)' }}</mat-error>
+        </mat-form-field>
+
+        <span class="etiqueta">Tipo de vehículo</span>
+        <mat-button-toggle-group formControlName="tipoVehiculoId" class="tipos" hideSingleSelectionIndicator>
+          @for (t of tipos(); track t.id) {
+            <mat-button-toggle [value]="t.id" [disabled]="!tiposConTarifa().has(t.id)"
+                               [matTooltip]="tiposConTarifa().has(t.id) ? '' : 'Sin tarifa vigente'">
+              <mat-icon>{{ t.icono || 'directions_car' }}</mat-icon>
+              <span>{{ t.nombre }}</span>
+            </mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+        @if (form.controls.tipoVehiculoId.touched && form.controls.tipoVehiculoId.invalid) {
+          <div class="error-campo">Seleccione el tipo de vehículo</div>
+        }
+
+        <div class="grilla-form">
+          @if (espacios().length > 0) {
+            <mat-form-field>
+              <mat-label>Espacio</mat-label>
+              <mat-select formControlName="espacioId">
+                <mat-option [value]="null">Asignar automáticamente</mat-option>
+                @for (e of espaciosLibres(); track e.id) {
+                  <mat-option [value]="e.id">{{ e.codigo }}{{ e.nivel ? ' · ' + e.nivel : '' }}</mat-option>
+                }
+              </mat-select>
+              <mat-hint>{{ espaciosLibres().length }} libres para este tipo</mat-hint>
+            </mat-form-field>
+          }
+          <mat-form-field [class.ancho-completo]="espacios().length === 0">
+            <mat-label>Observaciones</mat-label>
+            <input matInput formControlName="observaciones" placeholder="Daños visibles, objetos de valor..." />
+          </mat-form-field>
+        </div>
+
+        <button mat-flat-button type="submit" class="boton-ingresar" [disabled]="guardando() || lleno()">
+          <mat-icon>login</mat-icon>
+          {{ lleno() ? 'PARQUEADERO LLENO' : 'INGRESAR VEHÍCULO' }}
+        </button>
+        <p class="texto-secundario ayuda">La hora de ingreso la registra el servidor. Pulse Enter para ingresar.</p>
+      </form>
+    </mat-card-content>
+  </mat-card>
+
+  <div class="lateral">
+    @if (ocupacion(); as o) {
+      <mat-card appearance="outlined">
+        <mat-card-content>
+          <div class="ocupacion">
+            <div>
+              <span class="cifra" [class.critico]="o.disponibles === 0">{{ o.disponibles }}</span>
+              <span class="texto-secundario">disponibles de {{ o.capacidad }}</span>
+            </div>
+            <mat-icon class="icono-ocupacion">local_parking</mat-icon>
+          </div>
+          <mat-progress-bar mode="determinate" [value]="o.capacidad ? (o.ocupados / o.capacidad) * 100 : 0" />
+          <div class="por-tipo">
+            @for (t of o.porTipo; track t.tipoVehiculoId) {
+              <span><mat-icon inline>{{ t.icono || 'directions_car' }}</mat-icon> {{ t.nombre }}: <strong>{{ t.vehiculos }}</strong></span>
+            }
+          </div>
+        </mat-card-content>
+      </mat-card>
+    }
+
+    @if (ultimo(); as u) {
+      <mat-card appearance="outlined" class="ultimo">
+        <mat-card-content>
+          <span class="texto-secundario">Último ingreso</span>
+          <div class="ultimo-datos">
+            <div>
+              <div class="monoespaciado numero">{{ u.ticket.numero }}</div>
+              <div class="placa-chip">{{ u.ticket.placa }}</div>
+              <div class="texto-secundario">{{ u.ticket.tipoVehiculoNombre }} · {{ u.ticket.fechaIngreso | date: 'shortTime' }}
+                {{ u.ticket.espacioCodigo ? '· Espacio ' + u.ticket.espacioCodigo : '' }}</div>
+            </div>
+            <button mat-stroked-button (click)="imprimir(u)"><mat-icon>print</mat-icon>Imprimir</button>
+          </div>
+        </mat-card-content>
+      </mat-card>
+    }
+
+    @if (puedeVer()) {
+      <mat-card appearance="outlined">
+        <mat-card-header>
+          <mat-card-title>Ingresos recientes</mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          @for (t of recientes(); track t.id) {
+            <div class="reciente">
+              <mat-icon>{{ t.tipoVehiculoIcono || 'directions_car' }}</mat-icon>
+              <div class="reciente-datos">
+                <strong class="monoespaciado">{{ t.placa }}</strong>
+                <span class="texto-secundario">{{ t.numero }} · {{ t.fechaIngreso | date: 'shortTime' }}</span>
+              </div>
+              <span class="texto-secundario">{{ permanencia(t.fechaIngreso) }}</span>
+              @if (puedeReimprimir()) {
+                <button mat-icon-button (click)="reimprimir(t)" matTooltip="Reimprimir"><mat-icon>print</mat-icon></button>
+              }
+            </div>
+          } @empty {
+            <p class="texto-secundario">No hay vehículos dentro.</p>
+          }
+          <a mat-button routerLink="/operacion/estacionados">Ver todos</a>
+        </mat-card-content>
+      </mat-card>
+    }
+  </div>
+</div>

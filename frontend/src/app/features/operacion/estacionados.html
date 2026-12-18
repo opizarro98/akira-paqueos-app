@@ -1,0 +1,113 @@
+<app-encabezado-pagina titulo="Vehículos estacionados" icono="local_parking"
+                       subtitulo="Se actualiza automáticamente" />
+
+<div class="barra-filtros">
+  <mat-form-field class="busqueda" subscriptSizing="dynamic">
+    <mat-label>Buscar placa o número de ticket</mat-label>
+    <mat-icon matPrefix>search</mat-icon>
+    <input matInput [formControl]="busqueda" autocomplete="off" />
+  </mat-form-field>
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>Estado</mat-label>
+    <mat-select [formControl]="estado">
+      <mat-option value="ACTIVO">Dentro del parqueadero</mat-option>
+      <mat-option value="FINALIZADO">Finalizados</mat-option>
+      <mat-option value="ANULADO">Anulados</mat-option>
+      <mat-option value="TODOS">Todos</mat-option>
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>Ingreso desde</mat-label>
+    <input matInput type="date" [formControl]="desde" />
+  </mat-form-field>
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>Ingreso hasta</mat-label>
+    <input matInput type="date" [formControl]="hasta" />
+  </mat-form-field>
+</div>
+
+<div class="resumen texto-secundario">
+  <span><strong>{{ total() }}</strong> {{ soloActivos() ? 'vehículos dentro' : 'tickets' }}</span>
+  @if (soloActivos()) {
+    <span>Permanencia: <span class="barra-tiempo exito" style="display:inline-block;height:10px"></span> &lt; 1 h
+      · <span class="barra-tiempo info" style="display:inline-block;height:10px"></span> &lt; 3 h
+      · <span class="barra-tiempo alerta" style="display:inline-block;height:10px"></span> &lt; 12 h
+      · <span class="barra-tiempo peligro" style="display:inline-block;height:10px"></span> 12 h o más</span>
+  }
+</div>
+
+<div class="tarjeta-tabla">
+  @if (cargando()) { <mat-progress-bar mode="indeterminate" /> }
+  <div class="tabla-scroll">
+    <table mat-table [dataSource]="tickets()" matSort [matSortActive]="orden().active"
+           [matSortDirection]="orden().direction" (matSortChange)="ordenar($event)">
+      <ng-container matColumnDef="numero">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Ticket</th>
+        <td mat-cell *matCellDef="let t" class="monoespaciado">{{ t.numero }}</td>
+      </ng-container>
+      <ng-container matColumnDef="placa">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Placa</th>
+        <td mat-cell *matCellDef="let t"><span class="placa">{{ t.placa }}</span></td>
+      </ng-container>
+      <ng-container matColumnDef="tipo">
+        <th mat-header-cell *matHeaderCellDef>Vehículo</th>
+        <td mat-cell *matCellDef="let t">
+          <mat-icon inline>{{ t.tipoVehiculoIcono || 'directions_car' }}</mat-icon> {{ t.tipoVehiculoNombre }}
+          @if (t.espacioCodigo) { <div class="texto-secundario">Espacio {{ t.espacioCodigo }}</div> }
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="fechaIngreso">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Ingreso</th>
+        <td mat-cell *matCellDef="let t">{{ t.fechaIngreso | date: 'short' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="tiempo">
+        <th mat-header-cell *matHeaderCellDef>Permanencia</th>
+        <td mat-cell *matCellDef="let t">
+          <div class="tiempo">
+            <span class="barra-tiempo" [class]="'barra-tiempo ' + tono(t)"></span>
+            <span>{{ permanencia(t) }}</span>
+          </div>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="tarifa">
+        <th mat-header-cell *matHeaderCellDef>Tarifa</th>
+        <td mat-cell *matCellDef="let t">
+          {{ t.tarifaNombre }}
+          @if (t.valorTotal != null && t.estado !== 'ACTIVO') {
+            <div class="texto-secundario">Cobrado {{ t.valorTotal | currency: 'USD' }}</div>
+          }
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="estado">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Estado</th>
+        <td mat-cell *matCellDef="let t"><app-estado-chip [texto]="t.estado" [tono]="tonoEstado(t.estado)" /></td>
+      </ng-container>
+      <ng-container matColumnDef="acciones">
+        <th mat-header-cell *matHeaderCellDef></th>
+        <td mat-cell *matCellDef="let t" class="celda-acciones">
+          @if (t.estado === 'ACTIVO' && puedeSalida()) {
+            <button mat-icon-button (click)="abrirSalida(t)" matTooltip="Procesar salida"><mat-icon>logout</mat-icon></button>
+          }
+          @if (puedeReimprimir() || (t.estado === 'ACTIVO' && puedeAnular())) {
+            <button mat-icon-button [matMenuTriggerFor]="menu" aria-label="Más acciones"><mat-icon>more_vert</mat-icon></button>
+            <mat-menu #menu="matMenu">
+              @if (puedeReimprimir()) {
+                <button mat-menu-item (click)="reimprimir(t)"><mat-icon>print</mat-icon>Reimprimir ticket</button>
+              }
+              @if (t.estado === 'ACTIVO' && puedeAnular()) {
+                <button mat-menu-item (click)="anular(t)" class="boton-peligro"><mat-icon>block</mat-icon>Anular</button>
+              }
+            </mat-menu>
+          }
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columnas; sticky: true"></tr>
+      <tr mat-row *matRowDef="let row; columns: columnas"></tr>
+      <tr class="mat-row" *matNoDataRow>
+        <td class="vacio" [attr.colspan]="columnas.length">No hay tickets con estos filtros</td>
+      </tr>
+    </table>
+  </div>
+  <mat-paginator [length]="total()" [pageIndex]="pagina()" [pageSize]="tamano()" [pageSizeOptions]="[10, 20, 50, 100]"
+                 (page)="paginar($event)" showFirstLastButtons />
+</div>

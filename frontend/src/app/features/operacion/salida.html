@@ -1,0 +1,138 @@
+<app-encabezado-pagina titulo="Salida y cobro" icono="point_of_sale"
+                       [subtitulo]="auth.parqueaderoActual()?.nombre ?? ''" />
+
+<mat-card appearance="outlined" class="buscador">
+  <mat-card-content>
+    <form (ngSubmit)="buscar()" class="fila-busqueda">
+      <mat-form-field class="campo-busqueda" subscriptSizing="dynamic">
+        <mat-label>Número de ticket, placa o código QR</mat-label>
+        <mat-icon matPrefix>qr_code_scanner</mat-icon>
+        <input #campoBusqueda matInput [formControl]="busqueda" autocomplete="off" autofocus
+               placeholder="Escanee el QR o escriba la placa" />
+      </mat-form-field>
+      <button mat-flat-button type="submit" [disabled]="buscando()">Buscar</button>
+    </form>
+    @if (buscando()) { <mat-progress-bar mode="indeterminate" /> }
+    @if (errorBusqueda(); as e) {
+      <div class="aviso error"><mat-icon>error_outline</mat-icon>{{ e }}</div>
+    }
+  </mat-card-content>
+</mat-card>
+
+@if (actual(); as t) {
+  <div class="detalle">
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <div class="cabecera-ticket">
+          <div>
+            <span class="texto-secundario">Ticket</span>
+            <div class="monoespaciado numero">{{ t.numero }}</div>
+          </div>
+          <app-estado-chip [texto]="t.estado" [tono]="t.estado === 'ACTIVO' ? 'info' : t.estado === 'ANULADO' ? 'peligro' : 'exito'" />
+        </div>
+        <div class="placa">{{ t.placa }}</div>
+        <dl class="datos">
+          <dt>Vehículo</dt><dd>{{ t.tipoVehiculoNombre }}{{ t.espacioCodigo ? ' · Espacio ' + t.espacioCodigo : '' }}</dd>
+          <dt>Ingreso</dt><dd>{{ t.fechaIngreso | date: 'fullDate' }}<br><strong>{{ t.fechaIngreso | date: 'HH:mm:ss' }}</strong></dd>
+          @if (activo()) {
+            <dt>Salida</dt><dd>{{ ahora() | date: 'fullDate' }}<br><strong>{{ ahora() | date: 'HH:mm:ss' }}</strong></dd>
+          } @else if (t.fechaSalida) {
+            <dt>Salida</dt><dd>{{ t.fechaSalida | date: 'fullDate' }}<br><strong>{{ t.fechaSalida | date: 'HH:mm:ss' }}</strong></dd>
+          }
+          <dt>Permanencia</dt><dd class="permanencia">{{ permanencia() }}</dd>
+          <dt>Tarifa</dt><dd>{{ t.tarifaNombre }}</dd>
+          <dt>Ingresó</dt><dd>{{ t.usuarioIngreso }}</dd>
+          @if (t.observaciones) { <dt>Observaciones</dt><dd>{{ t.observaciones }}</dd> }
+          @if (t.motivoAnulacion) { <dt>Anulación</dt><dd>{{ t.motivoAnulacion }} ({{ t.anuladoPor }})</dd> }
+        </dl>
+        @if (puedeReimprimir()) {
+          <button mat-button (click)="reimprimir()"><mat-icon>print</mat-icon>Reimprimir ticket</button>
+        }
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card appearance="outlined" class="cobro">
+      <mat-card-content>
+        @if (liquidacion(); as l) {
+          @if (activo()) {
+            <span class="texto-secundario">Detalle del cálculo · {{ l.fechaCalculo | date: 'HH:mm:ss' }}</span>
+            <table class="desglose">
+              @for (linea of l.lineas; track $index) {
+                <tr>
+                  <td>{{ linea.concepto }}
+                    @if (linea.minutos > 0 && linea.unidades > 0) {
+                      <div class="texto-secundario">{{ linea.unidades }} × {{ linea.valorUnidad | currency: l.moneda }}</div>
+                    }
+                  </td>
+                  <td class="importe">{{ linea.valor | currency: l.moneda }}</td>
+                </tr>
+              }
+              <tr class="subtotal"><td>Valor calculado</td><td class="importe">{{ l.subtotal | currency: l.moneda }}</td></tr>
+            </table>
+
+            @if (puedeAplicarDescuento() && descuentos().length > 0 && !l.enTolerancia) {
+              <mat-form-field class="ancho-completo" subscriptSizing="dynamic">
+                <mat-label>Descuento</mat-label>
+                <mat-select [formControl]="descuento">
+                  <mat-option [value]="null">Sin descuento</mat-option>
+                  @for (d of descuentos(); track d.id) {
+                    <mat-option [value]="d.id">{{ etiquetaDescuento(d) }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            }
+            @if (l.valorDescuento > 0) {
+              <div class="fila-importe"><span>Descuento {{ l.descuento?.nombre }}</span>
+                <span class="importe descuento">− {{ l.valorDescuento | currency: l.moneda }}</span></div>
+            }
+            <div class="total">
+              <span>Total a pagar</span>
+              <strong>{{ l.total | currency: l.moneda }}</strong>
+            </div>
+            @if (l.enTolerancia) {
+              <div class="aviso exito"><mat-icon>check_circle</mat-icon>Dentro del tiempo de tolerancia: no paga.</div>
+            }
+
+            <div class="acciones">
+              @if (sinCosto()) {
+                <mat-form-field class="ancho-completo" subscriptSizing="dynamic">
+                  <mat-label>Observaciones de salida</mat-label>
+                  <input matInput [formControl]="observaciones" />
+                </mat-form-field>
+                <button mat-flat-button class="boton-principal" (click)="registrarSalida()" [disabled]="procesando()">
+                  <mat-icon>logout</mat-icon>REGISTRAR SALIDA
+                </button>
+              } @else {
+                <button mat-flat-button class="boton-principal" disabled
+                        matTooltip="El cobro se registra en una sesión de caja (Fase 5)">
+                  <mat-icon>payments</mat-icon>COBRAR {{ l.total | currency: l.moneda }}
+                </button>
+                <p class="texto-secundario nota">El registro del pago con caja, vuelto y comprobante se habilita en la Fase 5.</p>
+              }
+              <div class="secundarias">
+                @if (puedeSalidaEspecial() && !sinCosto()) {
+                  <button mat-stroked-button (click)="salidaAutorizada()"><mat-icon>verified_user</mat-icon>Salida sin cobro</button>
+                }
+                @if (puedeAnular()) {
+                  <button mat-button class="texto-peligro" (click)="anular()"><mat-icon>block</mat-icon>Anular</button>
+                }
+                <button mat-button (click)="limpiar()">Cancelar</button>
+              </div>
+            </div>
+          } @else {
+            <div class="aviso">
+              <mat-icon>info</mat-icon>
+              Este ticket ya está {{ t.estado.toLowerCase() }}{{ t.usuarioSalida ? ' (salida registrada por ' + t.usuarioSalida + ')' : '' }}.
+            </div>
+            @if (t.valorTotal != null) {
+              <div class="total"><span>Cobrado</span><strong>{{ t.valorTotal | currency: l.moneda }}</strong></div>
+            }
+            <button mat-button (click)="limpiar()">Nueva búsqueda</button>
+          }
+        } @else {
+          <mat-progress-bar mode="indeterminate" />
+        }
+      </mat-card-content>
+    </mat-card>
+  </div>
+}

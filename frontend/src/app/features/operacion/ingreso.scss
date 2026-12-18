@@ -1,0 +1,31 @@
+.contenido { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 16px; align-items: start; }
+@media (max-width: 959px) { .contenido { grid-template-columns: 1fr; } }
+
+.placa input { font-size: 32px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; }
+.etiqueta { display: block; font: var(--mat-sys-label-large); color: var(--mat-sys-on-surface-variant); margin: 4px 0 8px; }
+.tipos { display: flex; flex-wrap: wrap; width: 100%; margin-bottom: 16px; }
+.tipos mat-button-toggle { flex: 1 1 120px; }
+.tipos ::ng-deep .mat-button-toggle-label-content { display: flex; flex-direction: column; align-items: center;
+  padding: 10px 8px; line-height: 1.3; }
+.tipos mat-icon { font-size: 28px; width: 28px; height: 28px; }
+.error-campo { color: var(--mat-sys-error); font-size: 12px; margin: -8px 0 12px; }
+.boton-ingresar { width: 100%; height: 64px; font-size: 20px; font-weight: 700; letter-spacing: 1px; margin-top: 8px; }
+.boton-ingresar mat-icon { font-size: 28px; width: 28px; height: 28px; }
+.ayuda { text-align: center; margin: 8px 0 0; font-size: 12px; }
+
+.lateral { display: flex; flex-direction: column; gap: 16px; }
+.ocupacion { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.cifra { font-size: 40px; font-weight: 700; margin-right: 8px; color: var(--mat-sys-primary); }
+.cifra.critico { color: var(--mat-sys-error); }
+.icono-ocupacion { font-size: 40px; width: 40px; height: 40px; color: var(--mat-sys-outline); }
+.por-tipo { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 12px; font-size: 13px; }
+
+.ultimo { border-color: var(--mat-sys-primary); }
+.ultimo-datos { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 4px; }
+.numero { font-size: 18px; font-weight: 700; }
+.placa-chip { display: inline-block; font: 700 20px/1.2 monospace; letter-spacing: 2px; border: 2px solid currentColor;
+  border-radius: 6px; padding: 2px 10px; margin: 4px 0; }
+
+.reciente { display: flex; align-items: center; gap: 12px; padding: 6px 0;
+  border-bottom: 1px solid var(--mat-sys-outline-variant); }
+.reciente-datos { display: flex; flex-direction: column; flex: 1; min-width: 0; }

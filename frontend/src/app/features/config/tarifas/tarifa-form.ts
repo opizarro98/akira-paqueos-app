@@ -135,8 +135,9 @@ export class TarifaForm implements OnInit {
       return null;
     }
     let total = 0;
-    for (const t of tramos) {
-      const fin = t.minutosHasta ?? Infinity;
+    for (const [i, t] of tramos.entries()) {
+      // Igual que el servidor: los minutos que exceden el último tramo usan su misma regla
+      const fin = i === tramos.length - 1 ? Infinity : (t.minutosHasta ?? Infinity);
       const dentro = Math.max(0, Math.min(minutos, fin) - t.minutosDesde);
       if (dentro <= 0) {
         continue;

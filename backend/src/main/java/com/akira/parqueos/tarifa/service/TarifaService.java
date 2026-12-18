@@ -79,7 +79,7 @@ public class TarifaService {
         Parqueadero p = parqueaderoService.buscar(req.parqueaderoId());
         TipoVehiculo tipo = tipoVehiculoRepository.findById(req.tipoVehiculoId())
                 .orElseThrow(() -> new RecursoNoEncontradoException("Tipo de vehículo", req.tipoVehiculoId()));
-        Instant desde = req.vigenteDesde() == null ? Instant.now().truncatedTo(ChronoUnit.SECONDS) : req.vigenteDesde();
+        Instant desde = req.vigenteDesde() == null ? Instant.now().truncatedTo(ChronoUnit.MICROS) : req.vigenteDesde();
         validarVigencia(desde, req.vigenteHasta());
         List<TarifaDetalle> detalles = construirDetalles(req.detalles());
 
