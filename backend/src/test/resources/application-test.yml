@@ -1,3 +1,10 @@
 app:
   jwt:
     secret: dGVzdC1zZWNyZXQtcGFyYS1wcnVlYmFzLWRlLWludGVncmFjaW9uLTI1Ni1iaXRz
+  bootstrap:
+    admin-username: admin
+    admin-email: admin@test.local
+    admin-password: Admin12345
+logging:
+  level:
+    com.akira.parqueos: INFO

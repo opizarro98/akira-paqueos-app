@@ -30,6 +30,8 @@ docker compose --profile dev up -d --build
 | Mailpit (correos de desarrollo) | http://localhost:8025 |
 | PostgreSQL | `localhost:5433` |
 
+**Primer ingreso:** usuario `ADMIN_USERNAME` (por defecto `admin`) con la contraseña `ADMIN_PASSWORD` de su `.env`. El backend crea este SUPER_ADMIN al arrancar, si todavía no existe ninguno.
+
 El perfil `dev` agrega Mailpit. Sin `--profile dev` se levantan solo postgres, backend y frontend.
 
 Comandos útiles:
@@ -77,6 +79,26 @@ cd backend && ./mvnw test        # integración con Testcontainers (requiere Doc
 cd frontend && npx ng test --watch=false
 ```
 
+## API
+
+La documentación completa está en Swagger (`/swagger-ui.html`). Para probarla, inicie sesión con `POST /api/auth/login`, pulse **Authorize** y pegue el `accessToken`.
+
+| Módulo | Endpoints principales |
+|---|---|
+| Autenticación | `POST /api/auth/login` · `refresh` · `logout` · `GET /api/auth/me` · `password/olvido` · `password/restablecer` · `password/cambiar` · `sesiones` |
+| Empresas | `GET/POST /api/empresas` · `PUT /{id}` · `PATCH /{id}/estado` |
+| Parqueaderos | `GET/POST /api/parqueaderos` · `PUT /{id}` · `GET/PUT /{id}/configuracion` · `/{id}/espacios` · `/{id}/espacios/generar` |
+| Usuarios | `GET/POST /api/usuarios` · `PUT /{id}` · `PUT /{id}/roles` · `/{id}/desbloquear` · `/{id}/password` · `/{id}/sesiones` |
+| Roles | `GET/POST /api/roles` · `PUT /{id}` · `GET /api/permisos` |
+| Catálogos | `/api/catalogos/tipos-vehiculo` · `/api/catalogos/metodos-pago` · `/api/configuraciones` |
+| Tarifas | `GET /api/tarifas?parqueaderoId=` · `GET /api/tarifas/vigente` · `POST` · `PUT /{id}` |
+| Descuentos y clientes | `/api/descuentos` · `/api/clientes` (requiere `X-Parqueadero-Id`) |
+| Auditoría | `GET /api/auditoria` (filtros: parqueadero, usuario, operación, entidad, fechas) |
+
+Encabezados:
+- `Authorization: Bearer <token>`
+- `X-Parqueadero-Id: <id>`: el parqueadero en el que se opera. El backend valida que el usuario tenga acceso.
+
 ## Estructura del repositorio
 
 ```
@@ -92,7 +114,7 @@ cd frontend && npx ng test --watch=false
 ## Estado del proyecto
 
 - [x] **Fase 1:** arquitectura, estructura, modelo de datos y Docker
-- [ ] Fase 2: entidades, repositorios, servicios, seguridad y JWT
+- [x] **Fase 2:** entidades, repositorios, servicios, seguridad y JWT
 - [ ] Fase 3: frontend (layout, autenticación, rutas, guards, interceptores)
 - [ ] Fase 4: ingreso y salida de vehículos, tickets y cálculo de tarifas
 - [ ] Fase 5: pagos, cajas, arqueos y cierres
