@@ -1,0 +1,17 @@
+# Entorno y secretos
+.env
+*.env.local
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+
+# Backend
+backend/target/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
