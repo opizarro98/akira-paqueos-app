@@ -1,0 +1,129 @@
+<app-encabezado-pagina [titulo]="usuario() ? usuario()!.nombres + ' ' + usuario()!.apellidos : 'Nuevo usuario'"
+                       icono="person" [subtitulo]="usuario()?.username ?? 'Datos de acceso y roles'">
+  <a mat-button routerLink="/admin/usuarios"><mat-icon>arrow_back</mat-icon>Volver</a>
+  @if (usuario(); as u) {
+    @if (u.bloqueado) { <app-estado-chip texto="Bloqueado" tono="peligro" /> }
+    <app-estado-chip [texto]="u.activo ? 'Activo' : 'Inactivo'" [activo]="u.activo" />
+    @if (puedeGestionar && !esUnoMismo()) {
+      <button mat-stroked-button [matMenuTriggerFor]="acciones">Acciones<mat-icon iconPositionEnd>expand_more</mat-icon></button>
+      <mat-menu #acciones="matMenu">
+        @if (u.bloqueado) {
+          <button mat-menu-item (click)="desbloquear()"><mat-icon>lock_open</mat-icon>Desbloquear</button>
+        }
+        <button mat-menu-item (click)="passwordTemporal()"><mat-icon>password</mat-icon>Asignar contraseña temporal</button>
+        <button mat-menu-item (click)="cerrarSesiones()"><mat-icon>logout</mat-icon>Cerrar sus sesiones</button>
+        <button mat-menu-item (click)="cambiarEstado()">
+          <mat-icon>{{ u.activo ? 'block' : 'check_circle' }}</mat-icon>{{ u.activo ? 'Desactivar' : 'Activar' }}
+        </button>
+      </mat-menu>
+    }
+  }
+</app-encabezado-pagina>
+
+<mat-card appearance="outlined">
+  <mat-card-header><mat-card-title>Datos del usuario</mat-card-title></mat-card-header>
+  <mat-card-content>
+    <form [formGroup]="datos" (ngSubmit)="guardar()" id="formUsuario">
+      <div class="grilla-form">
+        <mat-form-field>
+          <mat-label>Nombre de usuario</mat-label>
+          <input matInput formControlName="username" autocomplete="off" />
+          <mat-error>{{ datos.controls.username.getError('servidor') ?? '3-60 letras, números, . _ -' }}</mat-error>
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Correo</mat-label>
+          <input matInput type="email" formControlName="email" />
+          <mat-error>{{ datos.controls.email.getError('servidor') ?? 'Correo inválido' }}</mat-error>
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Nombres</mat-label>
+          <input matInput formControlName="nombres" />
+          <mat-error>Requerido</mat-error>
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Apellidos</mat-label>
+          <input matInput formControlName="apellidos" />
+          <mat-error>Requerido</mat-error>
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Identificación</mat-label>
+          <input matInput formControlName="identificacion" />
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Teléfono</mat-label>
+          <input matInput formControlName="telefono" />
+        </mat-form-field>
+        @if (esNuevo()) {
+          <mat-form-field>
+            <mat-label>Contraseña inicial</mat-label>
+            <input matInput type="password" formControlName="password" autocomplete="new-password" />
+            <mat-error>{{ mensajePassword }}</mat-error>
+          </mat-form-field>
+          <mat-checkbox formControlName="debeCambiarPassword">Exigir cambio en el primer ingreso</mat-checkbox>
+        }
+      </div>
+    </form>
+    @if (usuario(); as u) {
+      <div class="info texto-secundario">
+        <span>Último acceso: {{ (u.ultimoAcceso | date: 'medium') ?? 'Nunca' }}</span>
+        <span>Creado: {{ u.creadoEn | date: 'mediumDate' }}</span>
+        @if (u.intentosFallidos > 0) { <span>Intentos fallidos: {{ u.intentosFallidos }}</span> }
+        @if (u.debeCambiarPassword) { <span>Debe cambiar su contraseña</span> }
+      </div>
+    }
+  </mat-card-content>
+  @if (puedeGestionar && !esNuevo()) {
+    <mat-card-actions align="end">
+      <button mat-flat-button type="submit" form="formUsuario" [disabled]="guardando()">Guardar datos</button>
+    </mat-card-actions>
+  }
+</mat-card>
+
+<mat-card appearance="outlined">
+  <mat-card-header>
+    <mat-card-title>Roles</mat-card-title>
+    <mat-card-subtitle>Cada rol se asigna a un parqueadero; los roles globales aplican a todos</mat-card-subtitle>
+  </mat-card-header>
+  <mat-card-content>
+    @for (fila of asignaciones.controls; track fila; let i = $index) {
+      <div class="fila-rol" [formGroup]="fila">
+        <mat-form-field>
+          <mat-label>Rol</mat-label>
+          <mat-select formControlName="rolId">
+            @for (r of rolesAsignables(); track r.id) {
+              <mat-option [value]="r.id">{{ r.nombre }}</mat-option>
+            }
+          </mat-select>
+          <mat-error>Seleccione un rol</mat-error>
+        </mat-form-field>
+        @if (esGlobal(fila.controls.rolId.value)) {
+          <span class="texto-secundario">Todos los parqueaderos</span>
+        } @else {
+          <mat-form-field>
+            <mat-label>Parqueadero</mat-label>
+            <mat-select formControlName="parqueaderoId">
+              @for (p of parqueaderos(); track p.id) {
+                <mat-option [value]="p.id">{{ p.nombreComercial }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+        @if (puedeGestionar) {
+          <button mat-icon-button type="button" (click)="quitarRol(i)" matTooltip="Quitar"><mat-icon>delete</mat-icon></button>
+        }
+      </div>
+    }
+    @if (puedeGestionar) {
+      <button mat-button type="button" (click)="agregarRol()"><mat-icon>add</mat-icon>Agregar rol</button>
+    }
+  </mat-card-content>
+  @if (puedeGestionar) {
+    <mat-card-actions align="end">
+      @if (esNuevo()) {
+        <button mat-flat-button type="submit" form="formUsuario" [disabled]="guardando()">Crear usuario</button>
+      } @else if (!esUnoMismo()) {
+        <button mat-flat-button (click)="guardarRoles()">Guardar roles</button>
+      }
+    </mat-card-actions>
+  }
+</mat-card>

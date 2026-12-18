@@ -1,0 +1,165 @@
+<app-encabezado-pagina [titulo]="parqueadero()?.nombreComercial ?? 'Nuevo parqueadero'" icono="garage"
+                       [subtitulo]="parqueadero() ? parqueadero()!.codigo + ' · ' + parqueadero()!.empresaNombre : 'Registre los datos del establecimiento'">
+  <a mat-button routerLink="/admin/parqueaderos"><mat-icon>arrow_back</mat-icon>Volver</a>
+  @if (parqueadero(); as p) {
+    <app-estado-chip [texto]="p.activo ? 'Activo' : 'Inactivo'" [activo]="p.activo" />
+    @if (esSuperAdmin()) {
+      <button mat-stroked-button (click)="cambiarEstado()">{{ p.activo ? 'Desactivar' : 'Activar' }}</button>
+    }
+  }
+</app-encabezado-pagina>
+
+<mat-tab-group animationDuration="0ms" mat-stretch-tabs="false">
+  <mat-tab label="Datos generales">
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <form [formGroup]="datos" (ngSubmit)="guardarDatos()">
+          <div class="grilla-form">
+            <mat-form-field>
+              <mat-label>Empresa</mat-label>
+              <mat-select formControlName="empresaId">
+                @for (e of empresas(); track e.id) {
+                  <mat-option [value]="e.id">{{ e.nombreComercial }}</mat-option>
+                }
+              </mat-select>
+              <mat-error>Seleccione la empresa</mat-error>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Código</mat-label>
+              <input matInput formControlName="codigo" placeholder="CENTRO" />
+              <mat-hint>Mayúsculas, números, - o _</mat-hint>
+              <mat-error>{{ datos.controls.codigo.getError('servidor') ?? 'Código inválido' }}</mat-error>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Nombre comercial</mat-label>
+              <input matInput formControlName="nombreComercial" />
+              <mat-error>Requerido</mat-error>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>RUC</mat-label>
+              <input matInput formControlName="ruc" />
+            </mat-form-field>
+            <mat-form-field class="ancho-completo">
+              <mat-label>Dirección</mat-label>
+              <input matInput formControlName="direccion" />
+              <mat-error>Requerido</mat-error>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Teléfono</mat-label>
+              <input matInput formControlName="telefono" />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Correo</mat-label>
+              <input matInput formControlName="email" type="email" />
+              <mat-error>Correo inválido</mat-error>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Capacidad total</mat-label>
+              <input matInput type="number" formControlName="capacidadTotal" min="1" />
+              @if (parqueadero(); as p) {
+                <mat-hint>{{ p.espaciosOcupados }} ocupados · {{ p.espaciosDisponibles }} disponibles</mat-hint>
+              }
+              <mat-error>{{ datos.controls.capacidadTotal.getError('servidor') ?? 'Entre 1 y 100000' }}</mat-error>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Zona horaria</mat-label>
+              <mat-select formControlName="zonaHoraria">
+                @for (z of zonas; track z) {
+                  <mat-option [value]="z">{{ z }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field class="ancho-completo">
+              <mat-label>URL del logo</mat-label>
+              <input matInput formControlName="logoUrl" placeholder="https://..." />
+            </mat-form-field>
+          </div>
+          <div class="acciones-form">
+            <button mat-flat-button type="submit" [disabled]="guardando()">
+              {{ esNuevo() ? 'Crear parqueadero' : 'Guardar cambios' }}
+            </button>
+          </div>
+        </form>
+      </mat-card-content>
+    </mat-card>
+  </mat-tab>
+
+  @if (parqueadero(); as p) {
+    <mat-tab label="Horarios e impresión">
+      <mat-card appearance="outlined">
+        <mat-card-content>
+          <form [formGroup]="config" (ngSubmit)="guardarConfiguracion()">
+            <h3 class="seccion">Horario</h3>
+            <mat-slide-toggle formControlName="abierto24h">Abierto 24 horas</mat-slide-toggle>
+            <div class="grilla-form" style="margin-top: 12px">
+              @if (!config.controls.abierto24h.value) {
+                <mat-form-field>
+                  <mat-label>Hora de apertura</mat-label>
+                  <input matInput type="time" formControlName="horaApertura" />
+                </mat-form-field>
+                <mat-form-field>
+                  <mat-label>Hora de cierre</mat-label>
+                  <input matInput type="time" formControlName="horaCierre" />
+                </mat-form-field>
+              }
+              <mat-form-field>
+                <mat-label>Tolerancia para salir tras pagar (min)</mat-label>
+                <input matInput type="number" formControlName="toleranciaSalidaMin" />
+              </mat-form-field>
+              <mat-form-field>
+                <mat-label>Moneda</mat-label>
+                <input matInput formControlName="moneda" maxlength="3" />
+              </mat-form-field>
+            </div>
+
+            <h3 class="seccion">Numeración</h3>
+            <div class="grilla-form">
+              <mat-form-field>
+                <mat-label>Prefijo de tickets</mat-label>
+                <input matInput formControlName="prefijoTicket" />
+              </mat-form-field>
+              <mat-form-field>
+                <mat-label>Prefijo de comprobantes</mat-label>
+                <input matInput formControlName="prefijoComprobante" />
+              </mat-form-field>
+            </div>
+
+            <h3 class="seccion">Ticket impreso</h3>
+            <div class="grilla-form">
+              <mat-form-field>
+                <mat-label>Ancho del papel</mat-label>
+                <mat-select formControlName="ticketAnchoMm">
+                  <mat-option [value]="58">58 mm</mat-option>
+                  <mat-option [value]="80">80 mm</mat-option>
+                </mat-select>
+              </mat-form-field>
+            </div>
+            <div class="toggles">
+              <mat-checkbox formControlName="ticketMostrarLogo">Mostrar logo</mat-checkbox>
+              <mat-checkbox formControlName="ticketMostrarQr">Código QR</mat-checkbox>
+              <mat-checkbox formControlName="ticketMostrarBarras">Código de barras</mat-checkbox>
+            </div>
+            <div class="grilla-form">
+              <mat-form-field class="ancho-completo">
+                <mat-label>Mensaje para el cliente</mat-label>
+                <textarea matInput rows="2" formControlName="ticketMensaje"
+                          placeholder="Conserve su ticket. No nos responsabilizamos por objetos de valor."></textarea>
+              </mat-form-field>
+              <mat-form-field class="ancho-completo">
+                <mat-label>Pie del ticket</mat-label>
+                <input matInput formControlName="ticketPie" placeholder="¡Gracias por su visita!" />
+              </mat-form-field>
+            </div>
+            <div class="acciones-form">
+              <button mat-flat-button type="submit" [disabled]="guardando()">Guardar configuración</button>
+            </div>
+          </form>
+        </mat-card-content>
+      </mat-card>
+    </mat-tab>
+
+    <mat-tab label="Espacios">
+      <app-espacios-parqueadero [parqueaderoId]="p.id" [capacidad]="p.capacidadTotal" />
+    </mat-tab>
+  }
+</mat-tab-group>

@@ -1,0 +1,70 @@
+<mat-sidenav-container class="contenedor">
+  <mat-sidenav #sidenav class="lateral" [mode]="movil() ? 'over' : 'side'" [opened]="!movil()">
+    <a class="marca" routerLink="/">
+      <span class="logo"><mat-icon>local_parking</mat-icon></span>
+      <span class="nombre">Akira <strong>Parqueos</strong></span>
+    </a>
+
+    <nav>
+      @for (grupo of menu(); track grupo.titulo) {
+        <div class="grupo">{{ grupo.titulo }}</div>
+        <mat-nav-list>
+          @for (item of grupo.items; track item.ruta) {
+            <a mat-list-item [routerLink]="item.ruta" routerLinkActive="activo" #rla="routerLinkActive"
+               [activated]="rla.isActive">
+              <mat-icon matListItemIcon>{{ item.icono }}</mat-icon>
+              <span matListItemTitle>{{ item.etiqueta }}</span>
+            </a>
+          }
+        </mat-nav-list>
+      }
+    </nav>
+  </mat-sidenav>
+
+  <mat-sidenav-content class="principal">
+    <mat-toolbar class="barra">
+      @if (movil()) {
+        <button mat-icon-button (click)="sidenav.toggle()" aria-label="Abrir menú">
+          <mat-icon>menu</mat-icon>
+        </button>
+      }
+
+      @if (auth.parqueaderos().length > 0) {
+        <mat-form-field class="selector" subscriptSizing="dynamic">
+          <mat-icon matPrefix>garage</mat-icon>
+          <mat-select [value]="auth.parqueaderoId()" (selectionChange)="cambiarParqueadero($event.value)"
+                      aria-label="Parqueadero">
+            @for (p of auth.parqueaderos(); track p.id) {
+              <mat-option [value]="p.id">{{ p.nombre }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      } @else {
+        <span class="sin-parqueadero">Sin parqueaderos asignados</span>
+      }
+
+      <span class="espacio"></span>
+
+      <button mat-button class="usuario" [matMenuTriggerFor]="menuUsuario">
+        <span class="avatar">{{ iniciales() }}</span>
+        @if (!movil()) {
+          <span class="datos">
+            <span class="nombre-usuario">{{ auth.nombreCompleto() }}</span>
+            <span class="rol">{{ rolesActuales() }}</span>
+          </span>
+        }
+        <mat-icon iconPositionEnd>expand_more</mat-icon>
+      </button>
+      <mat-menu #menuUsuario="matMenu" xPosition="before">
+        <a mat-menu-item routerLink="/perfil"><mat-icon>person</mat-icon>Mi perfil</a>
+        <a mat-menu-item routerLink="/cambiar-password"><mat-icon>key</mat-icon>Cambiar contraseña</a>
+        <mat-divider />
+        <button mat-menu-item (click)="salir()"><mat-icon>logout</mat-icon>Cerrar sesión</button>
+      </mat-menu>
+    </mat-toolbar>
+
+    <main class="contenido">
+      <router-outlet />
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

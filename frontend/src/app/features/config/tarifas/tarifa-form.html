@@ -1,0 +1,168 @@
+<app-encabezado-pagina [titulo]="tarifa()?.nombre ?? 'Nueva tarifa'" icono="sell"
+                       [subtitulo]="tarifa() ? tarifa()!.tipoVehiculoNombre : 'Configure las reglas de cobro'">
+  <a mat-button routerLink="/config/tarifas"><mat-icon>arrow_back</mat-icon>Volver</a>
+  @if (tarifa(); as t) {
+    <app-estado-chip [texto]="!t.activo ? 'Inactiva' : t.vigente ? 'Vigente' : 'No vigente'"
+                     [tono]="!t.activo ? 'neutro' : t.vigente ? 'exito' : 'info'" />
+    @if (puedeGestionar) {
+      <button mat-stroked-button (click)="nuevaVersion()" matTooltip="Crear una tarifa nueva con estas reglas">
+        <mat-icon>content_copy</mat-icon>Nueva versión
+      </button>
+      <button mat-stroked-button (click)="cambiarEstado()">{{ t.activo ? 'Desactivar' : 'Activar' }}</button>
+    }
+  }
+</app-encabezado-pagina>
+
+@if (bloqueada()) {
+  <div class="aviso"><mat-icon>lock</mat-icon>
+    Esta tarifa ya se aplicó a tickets: sus reglas no se pueden cambiar. Use «Nueva versión» para definir otras.</div>
+}
+
+<form [formGroup]="form" (ngSubmit)="guardar()">
+  <mat-card appearance="outlined">
+    <mat-card-header><mat-card-title>General</mat-card-title></mat-card-header>
+    <mat-card-content>
+      <div class="grilla-form">
+        <mat-form-field>
+          <mat-label>Tipo de vehículo</mat-label>
+          <mat-select formControlName="tipoVehiculoId">
+            @for (t of tipos(); track t.id) {
+              <mat-option [value]="t.id">{{ t.nombre }}</mat-option>
+            }
+          </mat-select>
+          <mat-error>Seleccione el tipo</mat-error>
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Nombre</mat-label>
+          <input matInput formControlName="nombre" placeholder="Tarifa general" />
+          <mat-error>Requerido</mat-error>
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Tolerancia gratuita (min)</mat-label>
+          <input matInput type="number" formControlName="toleranciaMinutos" />
+          <mat-hint>Si sale dentro de este tiempo no paga</mat-hint>
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Tarifa mínima</mat-label>
+          <span matTextPrefix>$&nbsp;</span>
+          <input matInput type="number" step="0.01" formControlName="valorMinimo" />
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Tope por cada 24 h (opcional)</mat-label>
+          <span matTextPrefix>$&nbsp;</span>
+          <input matInput type="number" step="0.01" formControlName="topeDiario" />
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Vigente desde</mat-label>
+          <input matInput type="datetime-local" formControlName="vigenteDesde" />
+          <mat-hint>Vacío = desde ahora</mat-hint>
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Vigente hasta (opcional)</mat-label>
+          <input matInput type="datetime-local" formControlName="vigenteHasta" />
+        </mat-form-field>
+        <mat-form-field class="ancho-completo">
+          <mat-label>Descripción</mat-label>
+          <input matInput formControlName="descripcion" />
+        </mat-form-field>
+      </div>
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card appearance="outlined">
+    <mat-card-header>
+      <mat-card-title>Reglas de cobro</mat-card-title>
+      <mat-card-subtitle>Los tramos se aplican de forma consecutiva desde el minuto 0</mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content>
+      @if (!bloqueada() && puedeGestionar) {
+        <div class="plantillas">
+          <span class="texto-secundario">Plantillas:</span>
+          <button mat-stroked-button type="button" (click)="usarPlantilla('hora')">Hora o fracción</button>
+          <button mat-stroked-button type="button" (click)="usarPlantilla('mediaHora')">Media hora</button>
+          <button mat-stroked-button type="button" (click)="usarPlantilla('fraccion')">1.ª hora + fracciones de 15 min</button>
+        </div>
+      }
+
+      @for (fila of detalles.controls; track fila; let i = $index) {
+        <div class="regla" [formGroup]="fila">
+          <div class="regla-encabezado">
+            <strong>Regla {{ i + 1 }}</strong>
+            @if (!bloqueada() && puedeGestionar) {
+              <button mat-icon-button type="button" (click)="quitarRegla(i)" matTooltip="Quitar regla"><mat-icon>delete</mat-icon></button>
+            }
+          </div>
+          <div class="grilla-form">
+            <mat-form-field>
+              <mat-label>Tipo</mat-label>
+              <mat-select formControlName="tipoRegla">
+                @for (t of tiposRegla; track t) { <mat-option [value]="t">{{ t }}</mat-option> }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Desde (min)</mat-label>
+              <input matInput type="number" formControlName="minutosDesde" />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Hasta (min)</mat-label>
+              <input matInput type="number" formControlName="minutosHasta" placeholder="Sin límite" />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Cada (min)</mat-label>
+              <input matInput type="number" formControlName="unidadMinutos" />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Valor</mat-label>
+              <span matTextPrefix>$&nbsp;</span>
+              <input matInput type="number" step="0.01" formControlName="valorUnidad" />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Fracción incompleta</mat-label>
+              <mat-select formControlName="redondeo">
+                <mat-option value="ARRIBA">Se cobra completa</mat-option>
+                <mat-option value="ABAJO">No se cobra</mat-option>
+                <mat-option value="PROPORCIONAL">Proporcional</mat-option>
+              </mat-select>
+            </mat-form-field>
+            @if (fila.controls.tipoRegla.value === 'NOCTURNA' || fila.controls.tipoRegla.value === 'ESPECIAL') {
+              <mat-form-field>
+                <mat-label>Hora inicio</mat-label>
+                <input matInput type="time" formControlName="horaInicio" />
+              </mat-form-field>
+              <mat-form-field>
+                <mat-label>Hora fin</mat-label>
+                <input matInput type="time" formControlName="horaFin" />
+              </mat-form-field>
+            }
+          </div>
+        </div>
+      }
+      @if (!bloqueada() && puedeGestionar) {
+        <button mat-button type="button" (click)="agregarRegla()"><mat-icon>add</mat-icon>Agregar regla</button>
+      }
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card appearance="outlined">
+    <mat-card-header>
+      <mat-card-title>Vista previa</mat-card-title>
+      <mat-card-subtitle>Estimación con tramos, tolerancia, mínimo y tope. El cobro real lo calcula el servidor.</mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content>
+      <div class="simulador">
+        @for (m of ejemplos; track m) {
+          <div>
+            <span class="texto-secundario">{{ etiquetaMinutos(m) }}</span>
+            <strong>{{ estimar(m) === null ? '—' : (estimar(m) | currency: 'USD') }}</strong>
+          </div>
+        }
+      </div>
+    </mat-card-content>
+  </mat-card>
+
+  @if (puedeGestionar) {
+    <div class="acciones-form">
+      <button mat-flat-button type="submit" [disabled]="guardando()">{{ tarifa() ? 'Guardar cambios' : 'Crear tarifa' }}</button>
+    </div>
+  }
+</form>

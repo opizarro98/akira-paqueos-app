@@ -69,7 +69,7 @@ docker run --rm --network host -v /var/run/docker.sock:/var/run/docker.sock \
 ```bash
 cd frontend
 npm install
-npm start          # http://localhost:4200, con proxy /api -> localhost:8180
+npm start          # http://localhost:4300, con proxy /api -> localhost:8180
 ```
 
 ## Pruebas
@@ -99,6 +99,18 @@ Encabezados:
 - `Authorization: Bearer <token>`
 - `X-Parqueadero-Id: <id>`: el parqueadero en el que se opera. El backend valida que el usuario tenga acceso.
 
+## Frontend
+
+| Área | Pantallas |
+|---|---|
+| Acceso | Login, recuperación y restablecimiento de contraseña, cambio obligatorio en el primer ingreso |
+| General | Inicio con ocupación del parqueadero, perfil con sesiones activas, selector de parqueadero |
+| Configuración | Tarifas con reglas por tramos y vista previa del cobro, descuentos, catálogos, parámetros |
+| Administración | Empresas, parqueaderos con horarios y mapa de espacios, usuarios con roles por parqueadero, roles y permisos |
+
+El menú y las rutas se filtran con los permisos del parqueadero seleccionado; el backend vuelve a validar cada operación.
+Operación, caja, reportes y auditoría muestran por ahora un aviso de la fase en que se implementan.
+
 ## Estructura del repositorio
 
 ```
@@ -115,7 +127,7 @@ Encabezados:
 
 - [x] **Fase 1:** arquitectura, estructura, modelo de datos y Docker
 - [x] **Fase 2:** entidades, repositorios, servicios, seguridad y JWT
-- [ ] Fase 3: frontend (layout, autenticación, rutas, guards, interceptores)
+- [x] **Fase 3:** frontend (layout, autenticación, rutas, guards, interceptores y pantallas de administración y configuración)
 - [ ] Fase 4: ingreso y salida de vehículos, tickets y cálculo de tarifas
 - [ ] Fase 5: pagos, cajas, arqueos y cierres
 - [ ] Fase 6: dashboard, reportes y auditoría

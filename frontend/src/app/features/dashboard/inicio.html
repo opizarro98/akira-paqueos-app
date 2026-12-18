@@ -1,0 +1,50 @@
+<app-encabezado-pagina [titulo]="saludo + ', ' + (auth.usuario()?.nombres ?? '')"
+                       [subtitulo]="auth.parqueaderoActual()?.nombre ?? 'Sin parqueadero seleccionado'" />
+
+@if (parqueadero(); as p) {
+  <section class="indicadores">
+    <mat-card appearance="outlined" class="indicador">
+      <mat-icon class="icono azul">directions_car</mat-icon>
+      <div>
+        <span class="etiqueta">Vehículos estacionados</span>
+        <span class="valor">{{ p.espaciosOcupados }}</span>
+      </div>
+    </mat-card>
+    <mat-card appearance="outlined" class="indicador">
+      <mat-icon class="icono verde">event_available</mat-icon>
+      <div>
+        <span class="etiqueta">Espacios disponibles</span>
+        <span class="valor">{{ p.espaciosDisponibles }}</span>
+      </div>
+    </mat-card>
+    <mat-card appearance="outlined" class="indicador">
+      <mat-icon class="icono violeta">garage</mat-icon>
+      <div>
+        <span class="etiqueta">Capacidad total</span>
+        <span class="valor">{{ p.capacidadTotal }}</span>
+      </div>
+    </mat-card>
+    <mat-card appearance="outlined" class="indicador ocupacion">
+      <div class="fila">
+        <span class="etiqueta">Ocupación</span>
+        <span class="valor">{{ ocupacion() | number: '1.0-0' }}%</span>
+      </div>
+      <mat-progress-bar mode="determinate" [value]="ocupacion()"
+                        [class.alta]="ocupacion() >= 90" [class.media]="ocupacion() >= 70 && ocupacion() < 90" />
+    </mat-card>
+  </section>
+} @else if (auth.parqueaderoId() != null) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+@if (accesos().length) {
+  <h2 class="seccion">Accesos rápidos</h2>
+  <section class="accesos">
+    @for (a of accesos(); track a.ruta) {
+      <a class="acceso" [routerLink]="a.ruta">
+        <mat-icon>{{ a.icono }}</mat-icon>
+        <span>{{ a.etiqueta }}</span>
+      </a>
+    }
+  </section>
+}
