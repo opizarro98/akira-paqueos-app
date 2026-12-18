@@ -11,6 +11,7 @@
         <mat-nav-list>
           @for (item of grupo.items; track item.ruta) {
             <a mat-list-item [routerLink]="item.ruta" routerLinkActive="activo" #rla="routerLinkActive"
+               [routerLinkActiveOptions]="{ exact: !!item.exacto }"
                [activated]="rla.isActive">
               <mat-icon matListItemIcon>{{ item.icono }}</mat-icon>
               <span matListItemTitle>{{ item.etiqueta }}</span>

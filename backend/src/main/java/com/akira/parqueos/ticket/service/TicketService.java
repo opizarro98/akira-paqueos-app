@@ -260,7 +260,7 @@ public class TicketService {
         LiquidacionService.Calculo c = liquidacionService.calcular(t, ahora, null);
         if (c.total().signum() > 0) {
             throw new ReglaNegocioException("PAGO_REQUERIDO",
-                    "El ticket tiene un valor pendiente de " + c.total() + ": registre el pago antes de la salida");
+                    "El ticket tiene un valor pendiente de " + c.total() + ": registre el cobro antes de la salida");
         }
         finalizar(t, ahora, c.liquidacion().minutos(), c.liquidacion().subtotal(), BigDecimal.ZERO, BigDecimal.ZERO,
                 observaciones);
@@ -436,11 +436,24 @@ public class TicketService {
     }
 
     private ImpresionTicketResponse impresion(Ticket t, Parqueadero p, ParqueaderoConfiguracion c, ReglasTarifa reglas) {
-        EncabezadoImpresion e = new EncabezadoImpresion(p.getNombreComercial(), p.getRuc(), p.getDireccion(),
-                p.getTelefono(), p.getLogoUrl(), p.getZonaHoraria(), c.getMoneda(), c.getTicketAnchoMm(),
-                c.isTicketMostrarLogo(), c.isTicketMostrarQr(), c.isTicketMostrarBarras(), c.getTicketMensaje(),
-                c.getTicketPie());
-        return new ImpresionTicketResponse(TicketResponse.de(t), e, describirTarifa(reglas));
+        return new ImpresionTicketResponse(TicketResponse.de(t), encabezado(p, c), describirTarifa(reglas));
+    }
+
+    /** Datos del parqueadero para documentos impresos (tickets, comprobantes, cierres de caja). */
+    public EncabezadoImpresion encabezado(Parqueadero p) {
+        return encabezado(p, configuracion(p));
+    }
+
+    private static EncabezadoImpresion encabezado(Parqueadero p, ParqueaderoConfiguracion c) {
+        return new EncabezadoImpresion(p.getNombreComercial(), p.getRuc(), p.getDireccion(), p.getTelefono(),
+                p.getLogoUrl(), p.getZonaHoraria(), c.getMoneda(), c.getTicketAnchoMm(), c.isTicketMostrarLogo(),
+                c.isTicketMostrarQr(), c.isTicketMostrarBarras(), c.getTicketMensaje(), c.getTicketPie());
+    }
+
+    /** Siguiente número de comprobante de pago del parqueadero (p. ej. C-000001). */
+    public String siguienteComprobante(Parqueadero p) {
+        return configuracion(p).getPrefijoComprobante() + "-"
+                + String.format("%06d", secuenciaRepository.siguiente(p.getId(), TipoSecuencia.COMPROBANTE));
     }
 
     /** Resumen legible de la tarifa para el ticket impreso. */

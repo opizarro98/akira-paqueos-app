@@ -1,0 +1,62 @@
+<h2 mat-dialog-title>Arqueo y cierre · {{ datos.detalle.caja.numero }}</h2>
+<mat-dialog-content>
+  @if (datos.ajena) {
+    <p class="aviso"><mat-icon>supervisor_account</mat-icon>Cierra la caja de {{ datos.detalle.caja.usuarioNombre }} como supervisor.</p>
+  }
+  <mat-button-toggle-group [formControl]="modo" class="modo" aria-label="Forma de contar">
+    <mat-button-toggle value="conteo">Contar por billetes y monedas</mat-button-toggle>
+    <mat-button-toggle value="total">Ingresar el total</mat-button-toggle>
+  </mat-button-toggle-group>
+
+  @if (modoActual() === 'conteo') {
+    <div class="conteo" [formGroup]="conteo">
+      @for (d of denominaciones; track d) {
+        <div class="fila-denominacion">
+          <span class="denominacion">{{ d | currency: moneda }}</span>
+          <mat-form-field subscriptSizing="dynamic" class="cantidad">
+            <input matInput type="number" min="0" step="1" [formControlName]="'' + d" placeholder="0"
+                   [attr.aria-label]="'Cantidad de ' + d" />
+          </mat-form-field>
+          <span class="subtotal">{{ subtotal(d) | currency: moneda }}</span>
+        </div>
+      }
+    </div>
+  } @else {
+    <mat-form-field class="ancho-completo">
+      <mat-label>Efectivo contado</mat-label>
+      <span matTextPrefix>$&nbsp;</span>
+      <input matInput type="number" min="0" step="0.01" [formControl]="totalDirecto" />
+    </mat-form-field>
+  }
+
+  <div class="totales">
+    <div><span>Efectivo esperado</span><strong>{{ esperado | currency: moneda }}</strong></div>
+    <div><span>Efectivo contado</span><strong>{{ contado() | currency: moneda }}</strong></div>
+    <div class="diferencia" [class.cuadra]="diferencia() === 0" [class.descuadre]="diferencia() !== 0">
+      <span>{{ diferencia() === 0 ? 'Cuadra' : diferencia() > 0 ? 'Sobrante' : 'Faltante' }}</span>
+      <strong>{{ diferencia() | currency: moneda }}</strong>
+    </div>
+  </div>
+
+  @if (diferencia() !== 0) {
+    <mat-form-field class="ancho-completo">
+      <mat-label>Explique el descuadre</mat-label>
+      <textarea matInput [formControl]="observaciones" rows="2" maxlength="500"></textarea>
+      <mat-error>La explicación es obligatoria cuando hay diferencia</mat-error>
+    </mat-form-field>
+    @if (requiereSupervisor()) {
+      <p class="aviso"><mat-icon>admin_panel_settings</mat-icon>
+        La diferencia supera lo tolerado ({{ tolerada | currency: moneda }}): un supervisor debe autorizar el cierre.</p>
+    }
+  } @else {
+    <mat-form-field class="ancho-completo">
+      <mat-label>Observaciones (opcional)</mat-label>
+      <textarea matInput [formControl]="observaciones" rows="2" maxlength="500"></textarea>
+    </mat-form-field>
+  }
+  <p class="texto-secundario">Después del cierre no se pueden registrar cobros ni movimientos en esta caja.</p>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Cancelar</button>
+  <button mat-flat-button (click)="cerrar()" [disabled]="guardando()"><mat-icon>lock</mat-icon>Cerrar caja</button>
+</mat-dialog-actions>

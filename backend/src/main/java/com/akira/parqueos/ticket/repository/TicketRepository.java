@@ -4,6 +4,7 @@ import com.akira.parqueos.ticket.domain.EstadoTicket;
 import com.akira.parqueos.ticket.domain.Ticket;
 import java.util.Collection;
 import java.util.List;
+import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -12,6 +13,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -32,6 +34,11 @@ public interface TicketRepository extends JpaRepository<Ticket, Long>, JpaSpecif
     @EntityGraph(attributePaths = {"parqueadero", "tipoVehiculo", "tarifa", "espacio", "usuarioIngreso",
             "usuarioSalida", "anuladoPor"})
     Optional<Ticket> findDetalleById(Long id);
+
+    /** Bloquea la fila del ticket hasta el fin de la transacción (cobros concurrentes del mismo ticket). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from Ticket t where t.id = :id")
+    Optional<Ticket> bloquear(@Param("id") Long id);
 
     @Override
     @EntityGraph(attributePaths = {"tipoVehiculo", "tarifa", "espacio", "usuarioIngreso"})

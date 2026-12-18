@@ -1,0 +1,16 @@
+.modo { display: flex; margin-bottom: 16px; }
+.modo mat-button-toggle { flex: 1; }
+.conteo { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 24px; margin-bottom: 16px; }
+.fila-denominacion { display: grid; grid-template-columns: 70px 90px 1fr; align-items: center; gap: 8px; }
+.denominacion { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.subtotal { text-align: right; color: var(--mat-sys-on-surface-variant); font-variant-numeric: tabular-nums; }
+.cantidad input { text-align: right; }
+.totales { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+.totales > div { display: flex; flex-direction: column; padding: 12px; border-radius: 12px;
+  background: var(--mat-sys-surface-container); }
+.totales strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.diferencia.cuadra { background: #e3f5e9; color: #146c2e; }
+.diferencia.descuadre { background: #fde3e3; color: #a4161a; }
+.aviso { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #fff4d6; color: #7a5300; }
+.ancho-completo { width: 100%; }
+@media (max-width: 599px) { .totales { grid-template-columns: 1fr; } }

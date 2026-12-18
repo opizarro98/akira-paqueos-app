@@ -53,7 +53,21 @@
 
     <mat-card appearance="outlined" class="cobro">
       <mat-card-content>
-        @if (liquidacion(); as l) {
+        @if (comprobante(); as c) {
+          <div class="cobro-exitoso">
+            <mat-icon class="icono-exito">check_circle</mat-icon>
+            <h2>Cobro registrado</h2>
+            <div class="monoespaciado">{{ c.pago.numeroComprobante }}</div>
+            <div class="total"><span>Total cobrado</span><strong>{{ c.pago.total | currency: c.encabezado.moneda }}</strong></div>
+            @if (c.pago.vuelto > 0) {
+              <div class="vuelto grande"><span>Entregar vuelto</span><strong>{{ c.pago.vuelto | currency: c.encabezado.moneda }}</strong></div>
+            }
+            <div class="secundarias centradas">
+              <button mat-stroked-button (click)="impresion.imprimirComprobante(c)"><mat-icon>receipt_long</mat-icon>Imprimir comprobante</button>
+              <button mat-flat-button (click)="limpiar()"><mat-icon>qr_code_scanner</mat-icon>Siguiente vehículo</button>
+            </div>
+          </div>
+        } @else if (liquidacion(); as l) {
           @if (activo()) {
             <span class="texto-secundario">Detalle del cálculo · {{ l.fechaCalculo | date: 'HH:mm:ss' }}</span>
             <table class="desglose">
@@ -102,12 +116,69 @@
                 <button mat-flat-button class="boton-principal" (click)="registrarSalida()" [disabled]="procesando()">
                   <mat-icon>logout</mat-icon>REGISTRAR SALIDA
                 </button>
+              } @else if (!puedeCobrar()) {
+                <div class="aviso"><mat-icon>lock</mat-icon>Su usuario no puede registrar cobros. Derive al cajero.</div>
+              } @else if (caja() === undefined) {
+                <mat-progress-bar mode="indeterminate" />
+              } @else if (caja() === null) {
+                <div class="aviso alerta">
+                  <mat-icon>point_of_sale</mat-icon>
+                  <span>Para cobrar debe tener una caja abierta.</span>
+                  @if (puedeAbrirCaja()) {
+                    <a mat-flat-button routerLink="/caja" class="empujar">Abrir caja</a>
+                  }
+                </div>
               } @else {
-                <button mat-flat-button class="boton-principal" disabled
-                        matTooltip="El cobro se registra en una sesión de caja (Fase 5)">
-                  <mat-icon>payments</mat-icon>COBRAR {{ l.total | currency: l.moneda }}
-                </button>
-                <p class="texto-secundario nota">El registro del pago con caja, vuelto y comprobante se habilita en la Fase 5.</p>
+                <form class="formulario-cobro" (ngSubmit)="cobrar()">
+                  <mat-button-toggle-group class="metodos" [value]="metodoId()" (change)="seleccionarMetodo($event.value)"
+                                           aria-label="Forma de pago" hideSingleSelectionIndicator>
+                    @for (m of metodos(); track m.id) {
+                      <mat-button-toggle [value]="m.id"><mat-icon>{{ iconoMetodo(m) }}</mat-icon>{{ m.nombre }}</mat-button-toggle>
+                    }
+                  </mat-button-toggle-group>
+
+                  @if (metodo(); as m) {
+                    @if (m.permiteVuelto) {
+                      <mat-form-field class="ancho-completo recibido" subscriptSizing="dynamic">
+                        <mat-label>Valor recibido</mat-label>
+                        <span matTextPrefix>$&nbsp;</span>
+                        <input #campoRecibido matInput type="number" min="0" step="0.01" [formControl]="recibido"
+                               autocomplete="off" [placeholder]="total().toFixed(2)" />
+                      </mat-form-field>
+                      <div class="sugerencias">
+                        @for (v of sugerencias(); track v) {
+                          <button mat-stroked-button type="button" (click)="usarMonto(v)">{{ v | currency: l.moneda }}</button>
+                        }
+                      </div>
+                      @if (vuelto(); as v) {
+                        <div class="vuelto" [class.insuficiente]="v < 0">
+                          <span>{{ v < 0 ? 'Falta' : 'Vuelto' }}</span>
+                          <strong>{{ (v < 0 ? -v : v) | currency: l.moneda }}</strong>
+                        </div>
+                      } @else if (vuelto() === 0) {
+                        <div class="vuelto"><span>Vuelto</span><strong>{{ 0 | currency: l.moneda }}</strong></div>
+                      }
+                    } @else {
+                      <mat-form-field class="ancho-completo" subscriptSizing="dynamic">
+                        <mat-label>Referencia / número de autorización{{ m.requiereReferencia ? '' : ' (opcional)' }}</mat-label>
+                        <input matInput [formControl]="referencia" autocomplete="off" maxlength="100" />
+                      </mat-form-field>
+                    }
+                  }
+                  <mat-form-field class="ancho-completo" subscriptSizing="dynamic">
+                    <mat-label>Observaciones (opcional)</mat-label>
+                    <input matInput [formControl]="observaciones" maxlength="500" />
+                  </mat-form-field>
+                  <button mat-flat-button type="submit" class="boton-principal" [disabled]="!listoParaCobrar() || procesando()">
+                    <mat-icon>payments</mat-icon>COBRAR {{ l.total | currency: l.moneda }}
+                  </button>
+                  <div class="pie-cobro">
+                    <mat-slide-toggle [checked]="imprimirComprobante()" (change)="cambiarImpresion($event.checked)">
+                      Imprimir comprobante
+                    </mat-slide-toggle>
+                    <span class="texto-secundario">Caja {{ caja()!.caja.numero }}</span>
+                  </div>
+                </form>
               }
               <div class="secundarias">
                 @if (puedeSalidaEspecial() && !sinCosto()) {
@@ -126,6 +197,9 @@
             </div>
             @if (t.valorTotal != null) {
               <div class="total"><span>Cobrado</span><strong>{{ t.valorTotal | currency: l.moneda }}</strong></div>
+            }
+            @if (pagoPrevioId(); as pagoId) {
+              <button mat-stroked-button (click)="reimprimirComprobante(pagoId)"><mat-icon>receipt_long</mat-icon>Reimprimir comprobante</button>
             }
             <button mat-button (click)="limpiar()">Nueva búsqueda</button>
           }

@@ -75,7 +75,7 @@ Las operaciones sobre recursos compartidos (crear parqueaderos, definir roles, c
 stateDiagram-v2
     [*] --> ACTIVO: ingreso (copia de la tarifa, ocupa espacio)
     ACTIVO --> FINALIZADO: salida sin valor (tolerancia)
-    ACTIVO --> FINALIZADO: pago confirmado (Fase 5)
+    ACTIVO --> FINALIZADO: pago confirmado en una caja abierta
     ACTIVO --> FINALIZADO: salida autorizada sin cobro (TICKET_SALIDA_ESPECIAL, auditada)
     ACTIVO --> ANULADO: anulación con motivo (TICKET_ANULAR, auditada)
 ```
@@ -85,6 +85,33 @@ stateDiagram-v2
   Si el parqueadero tiene espacios definidos, se asigna uno libre (primero los exclusivos del tipo y luego los generales).
 - **Número**: `prefijo-000123`, a partir de la secuencia por parqueadero. El QR contiene el UUID del ticket (`codigo_qr`).
 - **Salida**: el valor se calcula siempre en el servidor y a su hora. Un ticket con valor pendiente no puede finalizar sin pago.
+
+## Cobro y caja
+
+```mermaid
+sequenceDiagram
+    participant C as Cajero (Angular)
+    participant P as PagoService
+    participant T as Ticket (fila bloqueada)
+    participant K as Caja (fila bloqueada)
+    C->>P: POST /api/pagos {ticketId, formas de pago, idempotencyKey}
+    P->>P: ¿clave ya usada? → devuelve el mismo comprobante
+    P->>T: SELECT ... FOR UPDATE, debe estar ACTIVO
+    P->>K: caja ABIERTA del cajero, SELECT ... FOR UPDATE
+    P->>P: recalcula con la copia de la tarifa; suma de formas = total
+    P->>K: pago + detalles + un INGRESO_COBRO por forma de pago
+    P->>T: FINALIZADO, fecha de salida, libera el espacio
+    P-->>C: comprobante (número C-000123, vuelto)
+```
+
+- **Un solo cobro por ticket**: bloqueo de la fila del ticket, índice único parcial de un pago confirmado por ticket y clave de idempotencia. Si el cliente reintenta (doble clic, red lenta), recibe el mismo comprobante.
+- **Total**: el frontend muestra el cálculo, pero el servidor lo repite al cobrar. Si la hora cambió de fracción y el total ya no coincide, responde `MONTO_NO_COINCIDE` y la pantalla se actualiza.
+- **Efectivo**: se registra lo recibido y el vuelto (`recibido - monto`). Solo el monto aplicado entra a la caja. Tarjeta y transferencia exigen referencia si el método lo indica.
+- **Saldo esperado** = monto inicial + movimientos en efectivo (cobros, ingresos manuales, ajustes) − egresos, gastos y retiros. Tarjetas y transferencias se informan aparte porque no están en el cajón. Un `REVERSO` cuenta en la categoría del movimiento que revierte.
+- **Movimientos**: egresos, retiros y gastos (permiso `CAJA_MOVIMIENTO`) no pueden dejar el efectivo en negativo. Ingresos manuales, ajustes y reversos requieren `CAJA_AJUSTE_AUTORIZAR`. Los cobros no se revierten a mano: se anula el pago.
+- **Anulación de pago** (`PAGO_ANULAR`): solo mientras la caja está abierta. Revierte los ingresos del pago (devolución) y deja una nota en el ticket, que sigue finalizado porque el vehículo ya salió.
+- **Cierre**: el arqueo es obligatorio (total contado, opcionalmente por denominación, que debe sumar lo declarado). Con diferencia hay que explicarla. Si supera `caja.diferencia_tolerada`, la autoriza un usuario con `CAJA_SUPERVISAR`. Un supervisor también puede cerrar la caja de otro cajero.
+- **Autorización de supervisor**: si el usuario no tiene el permiso, la operación acepta `autorizacion: {usuario, password}` de otro usuario que sí lo tenga en ese parqueadero (`AutorizacionService`). El autorizante queda en `autorizado_por` / `supervisado_por` / `descuento_autorizado_por` y en la auditoría.
 
 ## Motor de tarifas
 
@@ -111,6 +138,6 @@ Ejemplo de la especificación: $1,00 por hora o fracción, de 10:00 a 12:30 → 
 | Tarifas | Reglas en datos (`tarifa_detalles`), no en código. Al ingresar se copian en `tickets_tarifas_snapshot` (JSONB inmutable) |
 | Placa duplicada | Índice único parcial `(parqueadero_id, placa) WHERE estado='ACTIVO'` |
 | Doble cobro | `Idempotency-Key` único en `pagos` + índice único parcial de un pago confirmado por ticket |
-| Concurrencia | `@Version` (bloqueo optimista) y secuencias por parqueadero con bloqueo de fila |
+| Concurrencia | `@Version` (bloqueo optimista), secuencias por parqueadero con bloqueo de fila y `SELECT ... FOR UPDATE` del ticket y de la caja al cobrar, mover dinero o cerrar |
 | Inmutabilidad | Triggers que impiden borrar o modificar auditoría, movimientos de caja, detalles de pago, cierres y snapshots. Los errores se corrigen con movimientos de `REVERSO` |
 | Fechas y dinero | `TIMESTAMPTZ` (JVM en UTC; la zona horaria de presentación es la del parqueadero) y `NUMERIC(12,2)` / `BigDecimal` |

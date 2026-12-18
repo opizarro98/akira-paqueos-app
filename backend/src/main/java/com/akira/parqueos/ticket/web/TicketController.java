@@ -78,7 +78,7 @@ public class TicketController {
         return service.obtener(id);
     }
 
-    @GetMapping("/{id}/liquidacion")
+    @GetMapping({"/{id}/liquidacion", "/{id}/calcular-cobro"})
     @PreAuthorize("hasAuthority('TICKET_SALIDA')")
     @Operation(summary = "Calcula el valor a pagar a la hora actual del servidor (opcionalmente con un descuento)")
     public LiquidacionResponse liquidar(@PathVariable Long id, @RequestParam(required = false) Long descuentoId) {

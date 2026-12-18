@@ -92,8 +92,10 @@ La documentación completa está en Swagger (`/swagger-ui.html`). Para probarla,
 | Roles | `GET/POST /api/roles` · `PUT /{id}` · `GET /api/permisos` |
 | Catálogos | `/api/catalogos/tipos-vehiculo` · `/api/catalogos/metodos-pago` · `/api/configuraciones` |
 | Tarifas | `GET /api/tarifas?parqueaderoId=` · `GET /api/tarifas/vigente` · `POST` · `PUT /{id}` |
-| Tickets | `POST /api/tickets/ingreso` · `GET /api/tickets` (estado, q, desde, hasta) · `GET /buscar?codigo=` · `GET /ocupacion` · `GET /{id}/liquidacion` · `GET /{id}/impresion` · `POST /{id}/salida` · `/{id}/salida-autorizada` · `/{id}/anular` |
+| Tickets | `POST /api/tickets/ingreso` · `GET /api/tickets` (estado, q, desde, hasta) · `GET /buscar?codigo=` · `GET /ocupacion` · `GET /{id}/liquidacion` (alias `/calcular-cobro`) · `GET /{id}/impresion` · `POST /{id}/salida` · `/{id}/salida-autorizada` · `/{id}/anular` |
 | Descuentos y clientes | `/api/descuentos` · `/api/clientes` (requiere `X-Parqueadero-Id`) |
+| Pagos | `POST /api/pagos` (idempotente por `idempotencyKey`) · `GET /api/pagos` (cajaId, ticketId, estado) · `GET /{id}/comprobante` · `POST /{id}/anular` |
+| Cajas | `POST /api/cajas/apertura` · `GET /actual` · `GET /api/cajas` (historial) · `GET /{id}` · `GET/POST /movimientos` · `POST /movimientos/{id}/reverso` · `POST /cierre` |
 | Auditoría | `GET /api/auditoria` (filtros: parqueadero, usuario, operación, entidad, fechas) |
 
 Encabezados:
@@ -106,12 +108,14 @@ Encabezados:
 |---|---|
 | Acceso | Login, recuperación y restablecimiento de contraseña, cambio obligatorio en el primer ingreso |
 | General | Inicio con ocupación del parqueadero, perfil con sesiones activas, selector de parqueadero |
-| Operación | Ingreso rápido con impresión térmica (58/80 mm, QR y código de barras), vehículos estacionados con permanencia en vivo, salida con desglose del cálculo, descuentos, salida autorizada y anulación |
+| Operación | Ingreso rápido con impresión térmica (58/80 mm, QR y código de barras), vehículos estacionados con permanencia en vivo, salida y cobro (efectivo con vuelto y montos sugeridos, tarjeta o transferencia con referencia, comprobante impreso), descuentos, salida autorizada y anulación |
+| Caja | Apertura con monto inicial, totales en vivo por forma de pago, movimientos manuales y reversos, arqueo por denominación y cierre con descuadre supervisado, historial con reporte imprimible |
 | Configuración | Tarifas con reglas por tramos y vista previa del cobro, descuentos, catálogos, parámetros |
 | Administración | Empresas, parqueaderos con horarios y mapa de espacios, usuarios con roles por parqueadero, roles y permisos |
 
 El menú y las rutas se filtran con los permisos del parqueadero seleccionado; el backend vuelve a validar cada operación.
-Caja, reportes y auditoría muestran por ahora un aviso de la fase en que se implementan. En la salida, el cobro con valor pendiente se habilita con la caja (Fase 5).
+Las operaciones sensibles (descuentos que requieren autorización, ingresos manuales, ajustes, reversos, anulación de pagos y descuadres de caja) piden el usuario y la contraseña de un supervisor cuando el usuario actual no tiene el permiso.
+Reportes y auditoría muestran por ahora un aviso de la fase en que se implementan.
 
 ## Estructura del repositorio
 
@@ -131,6 +135,6 @@ Caja, reportes y auditoría muestran por ahora un aviso de la fase en que se imp
 - [x] **Fase 2:** entidades, repositorios, servicios, seguridad y JWT
 - [x] **Fase 3:** frontend (layout, autenticación, rutas, guards, interceptores y pantallas de administración y configuración)
 - [x] **Fase 4:** ingreso y salida de vehículos, tickets, impresión y motor de cálculo de tarifas
-- [ ] Fase 5: pagos, cajas, arqueos y cierres
+- [x] **Fase 5:** pagos, cajas, arqueos y cierres
 - [ ] Fase 6: dashboard, reportes y auditoría
 - [ ] Fase 7: pruebas, endurecimiento de Docker y documentación final

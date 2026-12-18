@@ -5,6 +5,8 @@ export interface ItemMenu {
   icono: string;
   ruta: string;
   permisos: string[];
+  /** Solo se marca activo en la ruta exacta (no en sus subrutas). */
+  exacto?: boolean;
 }
 
 export interface GrupoMenu {
@@ -21,7 +23,8 @@ export const MENU: GrupoMenu[] = [
       { etiqueta: 'Ingreso de vehículos', icono: 'login', ruta: '/operacion/ingreso', permisos: [P.TICKET_INGRESAR] },
       { etiqueta: 'Vehículos estacionados', icono: 'local_parking', ruta: '/operacion/estacionados', permisos: [P.TICKET_VER] },
       { etiqueta: 'Salida y cobro', icono: 'point_of_sale', ruta: '/operacion/salida', permisos: [P.TICKET_SALIDA, P.PAGO_REGISTRAR] },
-      { etiqueta: 'Caja', icono: 'account_balance_wallet', ruta: '/caja', permisos: [P.CAJA_OPERAR, P.CAJA_SUPERVISAR] },
+      { etiqueta: 'Mi caja', icono: 'account_balance_wallet', ruta: '/caja', permisos: [P.CAJA_OPERAR], exacto: true },
+      { etiqueta: 'Historial de cajas', icono: 'history', ruta: '/caja/historial', permisos: [P.CAJA_OPERAR, P.CAJA_SUPERVISAR] },
     ],
   },
   {

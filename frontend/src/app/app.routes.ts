@@ -61,7 +61,24 @@ export const routes: Routes = [
         data: { permisos: [P.TICKET_SALIDA, P.PAGO_REGISTRAR] },
         loadComponent: () => import('./features/operacion/salida').then((m) => m.Salida),
       },
-      { path: 'caja', ...enConstruccion('Caja', 'account_balance_wallet', 'Fase 5', [P.CAJA_OPERAR, P.CAJA_SUPERVISAR]) },
+      {
+        path: 'caja',
+        canActivate: [permisoGuard],
+        data: { permisos: [P.CAJA_OPERAR, P.CAJA_SUPERVISAR] },
+        loadComponent: () => import('./features/caja/caja').then((m) => m.Caja),
+      },
+      {
+        path: 'caja/historial',
+        canActivate: [permisoGuard],
+        data: { permisos: [P.CAJA_OPERAR, P.CAJA_SUPERVISAR] },
+        loadComponent: () => import('./features/caja/cajas-historial').then((m) => m.CajasHistorial),
+      },
+      {
+        path: 'caja/:id',
+        canActivate: [permisoGuard],
+        data: { permisos: [P.CAJA_OPERAR, P.CAJA_SUPERVISAR] },
+        loadComponent: () => import('./features/caja/caja-detalle').then((m) => m.CajaDetalleRuta),
+      },
       { path: 'reportes', ...enConstruccion('Reportes', 'bar_chart', 'Fase 6', [P.REPORTE_VER]) },
       { path: 'auditoria', ...enConstruccion('Auditoría', 'policy', 'Fase 6', [P.AUDITORIA_VER]) },
       {

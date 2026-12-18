@@ -1,0 +1,155 @@
+<div class="cabecera">
+  <div>
+    <div class="titulo">
+      <span class="monoespaciado">{{ caja().numero }}</span>
+      <app-estado-chip [texto]="caja().estado" [tono]="abierta() ? 'exito' : 'neutro'" />
+    </div>
+    <div class="texto-secundario">
+      {{ caja().usuarioNombre }} · abierta {{ caja().fechaApertura | date: 'short' }}
+      @if (caja().fechaCierre) { · cerrada {{ caja().fechaCierre | date: 'short' }} }
+    </div>
+    @if (caja().observacionesApertura) { <div class="texto-secundario">{{ caja().observacionesApertura }}</div> }
+  </div>
+  <div class="acciones">
+    <button mat-stroked-button (click)="imprimirReporte()">
+      <mat-icon>print</mat-icon>{{ abierta() ? 'Imprimir corte' : 'Imprimir cierre' }}
+    </button>
+    @if (puedeMover()) {
+      <button mat-stroked-button (click)="registrarMovimiento()"><mat-icon>swap_vert</mat-icon>Registrar movimiento</button>
+    }
+    @if (puedeCerrar()) {
+      <button mat-flat-button (click)="cerrar()"><mat-icon>lock</mat-icon>{{ propia() ? 'Arqueo y cierre' : 'Cerrar como supervisor' }}</button>
+    }
+  </div>
+</div>
+
+<div class="indicadores">
+  <div class="indicador destacado">
+    <span>Efectivo esperado en caja</span>
+    <strong>{{ r().saldoEsperado | currency: moneda() }}</strong>
+    <small>Inicial {{ r().saldoInicial | currency: moneda() }}</small>
+  </div>
+  <div class="indicador">
+    <span>Total cobrado</span>
+    <strong>{{ r().totalCobrado | currency: moneda() }}</strong>
+    <small>{{ r().cantidadPagos }} cobro(s)</small>
+  </div>
+  <div class="indicador"><span><mat-icon inline>payments</mat-icon> Efectivo</span><strong>{{ r().totalEfectivo | currency: moneda() }}</strong></div>
+  <div class="indicador"><span><mat-icon inline>credit_card</mat-icon> Tarjeta</span><strong>{{ r().totalTarjeta | currency: moneda() }}</strong></div>
+  <div class="indicador"><span><mat-icon inline>account_balance</mat-icon> Transferencia</span><strong>{{ r().totalTransferencia | currency: moneda() }}</strong></div>
+  @if (r().totalOtros) {
+    <div class="indicador"><span>Otros medios</span><strong>{{ r().totalOtros | currency: moneda() }}</strong></div>
+  }
+  <div class="indicador"><span>Ingresos manuales</span><strong>{{ r().totalIngresosManuales | currency: moneda() }}</strong></div>
+  <div class="indicador salida"><span>Egresos y gastos</span><strong>{{ egresosTotales() | currency: moneda() }}</strong></div>
+  <div class="indicador salida"><span>Retiros</span><strong>{{ r().totalRetiros | currency: moneda() }}</strong></div>
+  <div class="indicador"><span>Ajustes</span><strong>{{ r().totalAjustes | currency: moneda() }}</strong></div>
+</div>
+
+@if (detalle().cierre; as c) {
+  <div class="arqueo" [class.descuadre]="c.diferencia !== 0">
+    <div><span>Efectivo contado</span><strong>{{ c.saldoDeclarado | currency: moneda() }}</strong></div>
+    <div><span>{{ c.diferencia === 0 ? 'Cuadró' : c.diferencia > 0 ? 'Sobrante' : 'Faltante' }}</span>
+      <strong>{{ c.diferencia | currency: moneda() }}</strong></div>
+    <div class="texto-arqueo">
+      Cerró {{ c.usuario }}{{ c.supervisadoPor ? ' · supervisó ' + c.supervisadoPor : '' }}
+      @if (c.observaciones) { <div>{{ c.observaciones }}</div> }
+    </div>
+  </div>
+}
+
+<div class="tarjeta-tabla">
+  <mat-tab-group mat-stretch-tabs="false" animationDuration="0">
+    <mat-tab [label]="'Movimientos (' + movimientos().length + ')'">
+      <div class="tabla-scroll">
+        <table mat-table [dataSource]="movimientos()">
+          <ng-container matColumnDef="fecha">
+            <th mat-header-cell *matHeaderCellDef>Hora</th>
+            <td mat-cell *matCellDef="let m">{{ m.fecha | date: 'HH:mm' }}<div class="texto-secundario">{{ m.fecha | date: 'dd/MM' }}</div></td>
+          </ng-container>
+          <ng-container matColumnDef="tipo">
+            <th mat-header-cell *matHeaderCellDef>Tipo</th>
+            <td mat-cell *matCellDef="let m">
+              <app-estado-chip [texto]="etiqueta(m)" [tono]="m.tipo === 'INGRESO_COBRO' ? 'info' : m.tipo === 'REVERSO' ? 'alerta' : 'neutro'" />
+              @if (m.revertido) { <div class="texto-secundario">revertido</div> }
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="concepto">
+            <th mat-header-cell *matHeaderCellDef>Concepto</th>
+            <td mat-cell *matCellDef="let m" [class.tachado]="m.revertido">
+              {{ m.concepto }}
+              @if (m.referencia) { <div class="texto-secundario">Ref. {{ m.referencia }}</div> }
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="metodo">
+            <th mat-header-cell *matHeaderCellDef>Medio</th>
+            <td mat-cell *matCellDef="let m">{{ m.metodoPago }}</td>
+          </ng-container>
+          <ng-container matColumnDef="usuario">
+            <th mat-header-cell *matHeaderCellDef>Usuario</th>
+            <td mat-cell *matCellDef="let m">{{ m.usuario }}
+              @if (m.autorizadoPor) { <div class="texto-secundario">autorizó {{ m.autorizadoPor }}</div> }
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="monto">
+            <th mat-header-cell *matHeaderCellDef class="importe">Monto</th>
+            <td mat-cell *matCellDef="let m" class="importe" [class.negativo]="m.naturaleza === 'SALIDA'">
+              {{ m.naturaleza === 'SALIDA' ? '−' : '+' }}{{ m.monto | currency: moneda() }}
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="acciones">
+            <th mat-header-cell *matHeaderCellDef></th>
+            <td mat-cell *matCellDef="let m" class="celda-acciones">
+              @if (revertible(m)) {
+                <button mat-icon-button (click)="revertir(m)" matTooltip="Revertir movimiento"><mat-icon>undo</mat-icon></button>
+              }
+            </td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="columnasMov"></tr>
+          <tr mat-row *matRowDef="let row; columns: columnasMov"></tr>
+          <tr class="mat-row" *matNoDataRow><td class="vacio" [attr.colspan]="columnasMov.length">Sin movimientos todavía</td></tr>
+        </table>
+      </div>
+    </mat-tab>
+    <mat-tab [label]="'Cobros (' + pagos().length + ')'">
+      <div class="tabla-scroll">
+        <table mat-table [dataSource]="pagos()">
+          <ng-container matColumnDef="fecha">
+            <th mat-header-cell *matHeaderCellDef>Hora</th>
+            <td mat-cell *matCellDef="let p">{{ p.fechaPago | date: 'HH:mm' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="comprobante">
+            <th mat-header-cell *matHeaderCellDef>Comprobante</th>
+            <td mat-cell *matCellDef="let p" class="monoespaciado">{{ p.numeroComprobante }}</td>
+          </ng-container>
+          <ng-container matColumnDef="ticket">
+            <th mat-header-cell *matHeaderCellDef>Ticket</th>
+            <td mat-cell *matCellDef="let p">{{ p.placa }}<div class="texto-secundario">{{ p.ticketNumero }}</div></td>
+          </ng-container>
+          <ng-container matColumnDef="total">
+            <th mat-header-cell *matHeaderCellDef class="importe">Total</th>
+            <td mat-cell *matCellDef="let p" class="importe">{{ p.total | currency: moneda() }}
+              @if (p.valorDescuento > 0) { <div class="texto-secundario">desc. {{ p.valorDescuento | currency: moneda() }}</div> }
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="estado">
+            <th mat-header-cell *matHeaderCellDef>Estado</th>
+            <td mat-cell *matCellDef="let p"><app-estado-chip [texto]="p.estado" [tono]="p.estado === 'CONFIRMADO' ? 'exito' : 'peligro'" /></td>
+          </ng-container>
+          <ng-container matColumnDef="acciones">
+            <th mat-header-cell *matHeaderCellDef></th>
+            <td mat-cell *matCellDef="let p" class="celda-acciones">
+              <button mat-icon-button (click)="reimprimirComprobante(p)" matTooltip="Reimprimir comprobante"><mat-icon>receipt_long</mat-icon></button>
+              @if (puedeAnularPagos() && p.estado === 'CONFIRMADO') {
+                <button mat-icon-button (click)="anularPago(p)" matTooltip="Anular pago"><mat-icon>money_off</mat-icon></button>
+              }
+            </td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="columnasPagos"></tr>
+          <tr mat-row *matRowDef="let row; columns: columnasPagos"></tr>
+          <tr class="mat-row" *matNoDataRow><td class="vacio" [attr.colspan]="columnasPagos.length">Sin cobros en esta caja</td></tr>
+        </table>
+      </div>
+    </mat-tab>
+  </mat-tab-group>
+</div>
